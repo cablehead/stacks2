@@ -129,6 +129,16 @@
   .markdown code, code { background: var(--hover); border-radius: 2px; padding: 0 0.5ch; }
   .markdown blockquote { margin: 0; padding-left: 2ch; border-left: 4px solid var(--border); }
   .markdown pre { white-space: pre-wrap; }
+  .markdown table { border-collapse: collapse; }
+  .markdown th, .markdown td { text-align: left; vertical-align: top; padding: 0.25lh 2ch 0.25lh 0; border-bottom: 1px solid var(--border); }
+  .markdown td code { overflow-wrap: anywhere; }
+  .markdown pre { background: var(--hover); border-radius: 4px; padding: 0.5lh 1ch; }
+  .markdown pre code { background: none; padding: 0; }
+  .markdown li { margin: 0.25lh 0; }
+  .previews.doc .preview { padding: 0; }
+  .previews.doc .preview.not-active, .previews.doc .preview.not-active:hover { opacity: 1; filter: none; background: none; }
+  .previews.doc .preview.active { box-shadow: none; background: var(--hover); border-radius: 6px; }
+  .previews.doc .markdown { max-width: 72ch; }
   a { color: var(--text); text-underline-offset: 3px; }
   .meta {
     position: absolute;
@@ -927,18 +937,85 @@ function iconFor(type) {
   if (type === "Markdown") return "doc";
   return "code";
 }
-function renderMarkdown(text) {
-  const html = esc(text)
-    .replace(/^### (.*)$/gm, "<h3>$1</h3>")
-    .replace(/^## (.*)$/gm, "<h2>$1</h2>")
-    .replace(/^# (.*)$/gm, "<h1>$1</h1>")
-    .replace(/^\- (.*)$/gm, "<li>$1</li>")
-    .replace(/`([^`]+)`/g, "<code>$1</code>")
+// Markdown to HTML: headings, paragraphs, lists (an item's indented lines,
+// code blocks too, stay in it), fenced code, tables, quotes, rules, and
+// inline code, bold, italic and links. Everything is escaped first.
+function mdInline(t) {
+  const codes = [];
+  t = esc(t).replace(/`([^`]+)`/g, (_, c) => `\u0000${codes.push(c) - 1}\u0000`);
+  t = t
+    .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, '<img alt="$1" src="$2">')
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2">$1</a>')
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
-    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>')
-    .replace(/\n\n/g, "<br><br>")
-    .replace(/\n/g, "<br>");
-  return `<div class="markdown">${html}</div>`;
+    .replace(/(^|[^*\w])\*([^*\s][^*]*)\*/g, "$1<em>$2</em>")
+    .replace(/(^|\W)_([^_\s][^_]*)_(?=\W|$)/g, "$1<em>$2</em>");
+  return t.replace(/\u0000(\d+)\u0000/g, (_, n) => `<code>${codes[n]}</code>`);
+}
+function mdBlocks(lines) {
+  const out = [];
+  const cell = (r) => r.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+  let i = 0;
+  while (i < lines.length) {
+    const l = lines[i];
+    if (!l.trim()) { i++; continue; }
+    let m;
+    if ((m = l.match(/^\s*(`{3,}|~{3,})(.*)$/))) {
+      const fence = m[1], body = [];
+      i++;
+      while (i < lines.length && !lines[i].trim().startsWith(fence)) body.push(lines[i++]);
+      i++;
+      out.push(`<pre><code>${esc(body.join("\n"))}</code></pre>`);
+    } else if ((m = l.match(/^(#{1,6})\s+(.*)$/))) {
+      out.push(`<h${m[1].length}>${mdInline(m[2])}</h${m[1].length}>`); i++;
+    } else if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(l)) {
+      out.push("<hr>"); i++;
+    } else if (/^\s*\|/.test(l) && i + 1 < lines.length && /^\s*\|?\s*:?-{3,}/.test(lines[i + 1])) {
+      const head = cell(l); i += 2;
+      const rows = [];
+      while (i < lines.length && /^\s*\|/.test(lines[i])) rows.push(cell(lines[i++]));
+      const th = head.some((h) => h) ? `<thead><tr>${head.map((h) => `<th>${mdInline(h)}</th>`).join("")}</tr></thead>` : "";
+      out.push(`<table>${th}<tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${mdInline(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`);
+    } else if (/^>\s?/.test(l)) {
+      const q = [];
+      while (i < lines.length && /^>\s?/.test(lines[i])) q.push(lines[i++].replace(/^>\s?/, ""));
+      out.push(`<blockquote>${mdBlocks(q)}</blockquote>`);
+    } else if ((m = l.match(/^(\s*)([-*+]|\d+[.)])\s+/))) {
+      const ordered = /\d/.test(m[2]), base = m[1].length, items = [];
+      while (i < lines.length) {
+        const im = lines[i].match(/^(\s*)([-*+]|\d+[.)])\s+(.*)$/);
+        if (!im || im[1].length !== base || /\d/.test(im[2]) !== ordered) break;
+        const pad = im[0].length - im[3].length, body = [im[3]];
+        i++;
+        while (i < lines.length) {
+          const n = lines[i];
+          if (n.trim() && n.match(/^\s*/)[0].length < pad && !(n.match(/^\s*/)[0].length > base)) break;
+          if (!n.trim()) {
+            const k = lines.slice(i + 1).findIndex((x) => x.trim());
+            if (k < 0 || lines[i + 1 + k].match(/^\s*/)[0].length <= base) break;
+          }
+          body.push(n.slice(Math.min(pad, n.match(/^\s*/)[0].length)));
+          i++;
+        }
+        const inner = mdBlocks(body);
+        items.push(`<li>${body.length === 1 ? mdInline(body[0]) : inner}</li>`);
+        while (i < lines.length && !lines[i].trim()) {
+          const k = lines.slice(i).findIndex((x) => x.trim());
+          const nx = k < 0 ? null : lines[i + k].match(/^(\s*)([-*+]|\d+[.)])\s/);
+          if (nx && nx[1].length === base) i += k; else break;
+        }
+      }
+      out.push(ordered ? `<ol>${items.join("")}</ol>` : `<ul>${items.join("")}</ul>`);
+    } else {
+      const p = [];
+      while (i < lines.length && lines[i].trim() && !/^(#{1,6}\s|\s*(`{3,}|~{3,})|>|\s*([-*+]|\d+[.)])\s|\s*\|)/.test(lines[i])) p.push(lines[i++]);
+      if (!p.length) p.push(lines[i++]);
+      out.push(`<p>${mdInline(p.join("\n")).replace(/\n/g, " ")}</p>`);
+    }
+  }
+  return out.join("");
+}
+function renderMarkdown(text) {
+  return `<div class="markdown">${mdBlocks((text || "").split("\n"))}</div>`;
 }
 function renderBody(clip) {
   if (clip.type === "Image") {
@@ -1210,6 +1287,10 @@ const previewCache = new Map();
 function fillPreviews(clips, clip) {
   const col = document.getElementById("col-preview");
   if (!col) return;
+  // A stack in its own order whose clips are all Markdown reads as one
+  // document: the clips joined, none dimmed (n2 #9684).
+  const stack = clip ? stackById(clip.stackId) : null;
+  col.classList.toggle("doc", !!stack && stack.ordered && clips.length > 0 && clips.every((c) => c.type === "Markdown"));
   const nodes = clips.map((item) => {
     let hit = previewCache.get(item.id);
     if (!hit || hit.body !== item.body || hit.type !== item.type) {
