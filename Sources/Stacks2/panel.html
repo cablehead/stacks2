@@ -2209,6 +2209,9 @@ async function handleGlobal(event) {
       if (state.mode !== "main") return;
       event.preventDefault();
       copyClip();
+      // the quick search has done its job: the next time the panel opens, it's empty
+      state.filter = "";
+      render();
       return;
     }
     if (match(event, { key: "Escape" })) {
