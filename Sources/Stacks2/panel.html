@@ -1814,23 +1814,14 @@ function markupHandles(sh) {
   if (sh.tool === "arrow") return [{ x: sh.x0, y: sh.y0, end: 0, cursor: "move" }, { x: sh.x1, y: sh.y1, end: 1, cursor: "move" }];
   return [];
 }
-// What the selected mark offers under a point: one of its handles, or, on
-// a box, a side of its outline, which moves that side as in Preview.
+// What the selected mark offers under a point: one of its handles, which
+// resizes it. Its outline between the handles is ink like any other, so it
+// shows the hand and moves the mark, as in Preview.
 function markupGrip(x, y) {
   const m = state.markup, sel = m.shapes[m.selected], s = markupScale();
   if (!sel) return null;
   const near = 8 / s;
-  const h = markupHandles(sel).find((h) => Math.abs(h.x - x) <= near && Math.abs(h.y - y) <= near);
-  if (h) return h;
-  if (sel.tool !== "box") return null;
-  const reach = near + sel.width / 2;
-  const [lx, hx] = [Math.min(sel.x0, sel.x1), Math.max(sel.x0, sel.x1)], [ly, hy] = [Math.min(sel.y0, sel.y1), Math.max(sel.y0, sel.y1)];
-  const across = x >= lx - reach && x <= hx + reach, down = y >= ly - reach && y <= hy + reach;
-  if (across && Math.abs(y - sel.y0) <= reach) return { ex: null, ey: 0, cursor: "ns-resize" };
-  if (across && Math.abs(y - sel.y1) <= reach) return { ex: null, ey: 1, cursor: "ns-resize" };
-  if (down && Math.abs(x - sel.x0) <= reach) return { ex: 0, ey: null, cursor: "ew-resize" };
-  if (down && Math.abs(x - sel.x1) <= reach) return { ex: 1, ey: null, cursor: "ew-resize" };
-  return null;
+  return markupHandles(sel).find((h) => Math.abs(h.x - x) <= near && Math.abs(h.y - y) <= near) || null;
 }
 // Distance from a point to a segment.
 function markupToSegment(x, y, ax, ay, bx, by) {
@@ -2059,6 +2050,11 @@ function markupUp() {
   if (!markupDrag) return;
   // A click that moved nothing leaves no step to undo.
   if (markupDrag.move || markupDrag.handle != null) { if (!markupDrag.moved) state.markup.history.pop(); markupDrag = null; render(); const c = document.getElementById("markup-canvas"); if (c) c.style.cursor = ""; return; }
+  // A click that didn't move draws nothing: it only let go of what was
+  // picked, as in Preview, where a new mark takes a drag.
+  const d = markupDrag, s = markupScale();
+  const still = d.points ? d.points.length < 2 : Math.hypot(d.x1 - d.x0, d.y1 - d.y0) * s < 3;
+  if (still) { markupDrag = null; render(); return; }
   // A mark just drawn is selected, as in Preview: its handles resize it and
   // Backspace deletes it, without switching to Move.
   if (state.markup) { markupSnapshot(); state.markup.shapes.push(markupDrag); state.markup.selected = state.markup.shapes.length - 1; render(); }
