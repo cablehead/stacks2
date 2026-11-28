@@ -1770,25 +1770,110 @@ function drawMarkup() {
   paintMarkup(ctx, m.shapes.concat(markupDrag && !markupDrag.move ? [markupDrag] : []));
   const sel = m.shapes[m.selected];
   if (sel) {
-    const [x0, y0, x1, y1] = markupBounds(sel), pad = 4 / s;
     ctx.save();
-    ctx.setLineDash([4 / s, 4 / s]);
-    ctx.lineWidth = 1 / s;
-    ctx.strokeStyle = "#fff";
-    ctx.strokeRect(x0 - pad, y0 - pad, x1 - x0 + 2 * pad, y1 - y0 + 2 * pad);
-    ctx.setLineDash([]);
-    ctx.fillStyle = "#fff";
-    ctx.strokeStyle = "#000";
-    const r = 4 / s;
-    for (const [hx, hy] of markupHandles(sel)) { ctx.fillRect(hx - r, hy - r, 2 * r, 2 * r); ctx.strokeRect(hx - r, hy - r, 2 * r, 2 * r); }
+    // A box is picked as in Preview: dots on its own outline, nothing
+    // around it. Other marks get a dashed box around what they cover.
+    if (sel.tool !== "box") {
+      const [x0, y0, x1, y1] = markupBounds(sel), pad = 4 / s;
+      ctx.setLineDash([4 / s, 4 / s]);
+      ctx.lineWidth = 1 / s;
+      ctx.strokeStyle = "#fff";
+      ctx.strokeRect(x0 - pad, y0 - pad, x1 - x0 + 2 * pad, y1 - y0 + 2 * pad);
+      ctx.setLineDash([]);
+    }
+    // the dots: blue in a white ring, so they show on a blue mark too
+    const r = 5 / s;
+    for (const h of markupHandles(sel)) {
+      ctx.beginPath();
+      ctx.arc(h.x, h.y, r, 0, 2 * Math.PI);
+      ctx.fillStyle = "#2f7cf6";
+      ctx.fill();
+      ctx.lineWidth = 2 / s;
+      ctx.strokeStyle = "#fff";
+      ctx.stroke();
+    }
     ctx.restore();
   }
 }
-// The points a selected box (its corners) or arrow (its ends) is resized by.
+// The handles of a selected mark: where each sits, which of the mark's
+// edges it moves (ex: 0 is x0, 1 is x1; ey the same), and the cursor over
+// it. A box has one at each corner and halfway along each side, as in
+// Preview; an arrow one at each end.
 function markupHandles(sh) {
-  if (sh.tool === "box") return [[sh.x0, sh.y0], [sh.x1, sh.y0], [sh.x0, sh.y1], [sh.x1, sh.y1]];
-  if (sh.tool === "arrow") return [[sh.x0, sh.y0], [sh.x1, sh.y1]];
+  if (sh.tool === "box") {
+    const mx = (sh.x0 + sh.x1) / 2, my = (sh.y0 + sh.y1) / 2;
+    // a corner's arrow leans the way the box's diagonal does there
+    const lean = (ex, ey) => ((ex === 0) === (sh.x0 < sh.x1)) === ((ey === 0) === (sh.y0 < sh.y1)) ? "nwse-resize" : "nesw-resize";
+    return [
+      { x: sh.x0, y: sh.y0, ex: 0, ey: 0, cursor: lean(0, 0) }, { x: sh.x1, y: sh.y0, ex: 1, ey: 0, cursor: lean(1, 0) },
+      { x: sh.x0, y: sh.y1, ex: 0, ey: 1, cursor: lean(0, 1) }, { x: sh.x1, y: sh.y1, ex: 1, ey: 1, cursor: lean(1, 1) },
+      { x: mx, y: sh.y0, ex: null, ey: 0, cursor: "ns-resize" }, { x: mx, y: sh.y1, ex: null, ey: 1, cursor: "ns-resize" },
+      { x: sh.x0, y: my, ex: 0, ey: null, cursor: "ew-resize" }, { x: sh.x1, y: my, ex: 1, ey: null, cursor: "ew-resize" },
+    ];
+  }
+  if (sh.tool === "arrow") return [{ x: sh.x0, y: sh.y0, end: 0, cursor: "move" }, { x: sh.x1, y: sh.y1, end: 1, cursor: "move" }];
   return [];
+}
+// What the selected mark offers under a point: one of its handles, or, on
+// a box, a side of its outline, which moves that side as in Preview.
+function markupGrip(x, y) {
+  const m = state.markup, sel = m.shapes[m.selected], s = markupScale();
+  if (!sel) return null;
+  const near = 8 / s;
+  const h = markupHandles(sel).find((h) => Math.abs(h.x - x) <= near && Math.abs(h.y - y) <= near);
+  if (h) return h;
+  if (sel.tool !== "box") return null;
+  const reach = near + sel.width / 2;
+  const [lx, hx] = [Math.min(sel.x0, sel.x1), Math.max(sel.x0, sel.x1)], [ly, hy] = [Math.min(sel.y0, sel.y1), Math.max(sel.y0, sel.y1)];
+  const across = x >= lx - reach && x <= hx + reach, down = y >= ly - reach && y <= hy + reach;
+  if (across && Math.abs(y - sel.y0) <= reach) return { ex: null, ey: 0, cursor: "ns-resize" };
+  if (across && Math.abs(y - sel.y1) <= reach) return { ex: null, ey: 1, cursor: "ns-resize" };
+  if (down && Math.abs(x - sel.x0) <= reach) return { ex: 0, ey: null, cursor: "ew-resize" };
+  if (down && Math.abs(x - sel.x1) <= reach) return { ex: 1, ey: null, cursor: "ew-resize" };
+  return null;
+}
+// Distance from a point to a segment.
+function markupToSegment(x, y, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy;
+  const t = l ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l)) : 0;
+  return Math.hypot(x - ax - t * dx, y - ay - t * dy);
+}
+// The topmost mark whose ink is under a point: a box's outline (or all of
+// it, when filled), an arrow's line, a stroke, a label. Inside an empty
+// box is the image, as in Preview, so a new box can start there.
+function markupInkAt(x, y) {
+  const slack = 6 / markupScale(), shapes = state.markup.shapes;
+  for (let i = shapes.length - 1; i >= 0; i--) {
+    const sh = shapes[i], reach = slack + sh.width / 2;
+    if (sh.tool === "text") { const [x0, y0, x1, y1] = markupBounds(sh); if (x >= x0 - slack && x <= x1 + slack && y >= y0 - slack && y <= y1 + slack) return i; continue; }
+    if (sh.tool === "box") {
+      const [lx, hx] = [Math.min(sh.x0, sh.x1), Math.max(sh.x0, sh.x1)], [ly, hy] = [Math.min(sh.y0, sh.y1), Math.max(sh.y0, sh.y1)];
+      const inside = x >= lx && x <= hx && y >= ly && y <= hy;
+      if (sh.fill && inside) return i;
+      const edge = Math.min(markupToSegment(x, y, lx, ly, hx, ly), markupToSegment(x, y, lx, hy, hx, hy), markupToSegment(x, y, lx, ly, lx, hy), markupToSegment(x, y, hx, ly, hx, hy));
+      if (edge <= reach) return i;
+      continue;
+    }
+    if (sh.tool === "arrow") { if (markupToSegment(x, y, sh.x0, sh.y0, sh.x1, sh.y1) <= slack + sh.width * 2) return i; continue; }
+    const pts = sh.points || [];
+    for (let k = 1; k < pts.length; k++) if (markupToSegment(x, y, pts[k - 1][0], pts[k - 1][1], pts[k][0], pts[k][1]) <= reach) return i;
+    if (pts.length === 1 && Math.hypot(x - pts[0][0], y - pts[0][1]) <= reach) return i;
+  }
+  return null;
+}
+// The cursor says what a press will do there, before you press: resize
+// arrows on the picked mark's handles and a box's sides, the open hand on
+// any mark's ink (a press picks it up and moves it, whatever the tool), and
+// otherwise the tool's own.
+function markupCursor(event) {
+  const canvas = document.getElementById("markup-canvas"), m = state.markup;
+  if (!canvas || !m || markupDrag) return;
+  const [x, y] = markupPoint(event);
+  const grip = markupGrip(x, y);
+  let cursor = m.tool === "select" ? "default" : m.tool === "text" ? "text" : "crosshair";
+  if (grip) cursor = grip.cursor;
+  else if (markupInkAt(x, y) != null && !(m.tool === "text" && m.shapes[markupInkAt(x, y)].tool === "text")) cursor = "grab";
+  canvas.style.cursor = cursor;
 }
 // The box a mark covers, in image pixels: what Move picks it up by.
 function markupBounds(sh) {
@@ -1899,19 +1984,29 @@ function markupDown(event) {
   event.preventDefault();
   commitMarkupText();
   const [x, y] = markupPoint(event);
-  // A handle of the selected mark resizes it, whichever tool is picked.
-  const sel = m.shapes[m.selected];
-  if (sel) {
-    const near = 8 / s;
-    const k = markupHandles(sel).findIndex(([hx, hy]) => Math.abs(hx - x) <= near && Math.abs(hy - y) <= near);
-    if (k >= 0) { markupSnapshot(); markupDrag = { handle: k, moved: false }; return; }
-  }
+  // A handle of the selected mark, or a side of a selected box, resizes it,
+  // whichever tool is picked.
+  const grip = markupGrip(x, y);
+  if (grip) { markupSnapshot(); markupDrag = { handle: grip, moved: false }; return; }
   // A label opens for editing on a click with Text, or a double-click with Move.
   const hit = markupHit(x, y);
   if (hit != null && m.shapes[hit].tool === "text" && (m.tool === "text" || (m.tool === "select" && event.detail === 2))) {
     markupDrag = null;
     editMarkupText(hit);
     render();
+    return;
+  }
+  // A press on a mark's ink picks it up, whatever the tool: Preview's open
+  // hand, which moves a box's outline straight away while Box is still on.
+  const ink = markupInkAt(x, y);
+  if (ink != null && m.tool !== "select") {
+    m.selected = ink;
+    markupSnapshot();
+    markupDrag = { move: true, x, y, moved: false };
+    render();
+    // the closed hand while it's carried (render made a new canvas)
+    const canvas = document.getElementById("markup-canvas");
+    if (canvas) canvas.style.cursor = "grabbing";
     return;
   }
   if (m.tool === "select") {
@@ -1938,9 +2033,12 @@ function markupMove(event) {
   if (!markupDrag) return;
   const [x, y] = markupPoint(event);
   if (markupDrag.handle != null) {
-    const sh = state.markup.shapes[state.markup.selected], k = markupDrag.handle;
-    if (sh.tool === "arrow") { if (k === 0) { sh.x0 = x; sh.y0 = y; } else { sh.x1 = x; sh.y1 = y; } }
-    else { if (k === 0 || k === 2) sh.x0 = x; else sh.x1 = x; if (k < 2) sh.y0 = y; else sh.y1 = y; }
+    const sh = state.markup.shapes[state.markup.selected], h = markupDrag.handle;
+    if (sh.tool === "arrow") { if (h.end === 0) { sh.x0 = x; sh.y0 = y; } else { sh.x1 = x; sh.y1 = y; } }
+    else {
+      if (h.ex === 0) sh.x0 = x; else if (h.ex === 1) sh.x1 = x;
+      if (h.ey === 0) sh.y0 = y; else if (h.ey === 1) sh.y1 = y;
+    }
     markupDrag.moved = true;
     drawMarkup();
     return;
@@ -1960,7 +2058,7 @@ function markupMove(event) {
 function markupUp() {
   if (!markupDrag) return;
   // A click that moved nothing leaves no step to undo.
-  if (markupDrag.move || markupDrag.handle != null) { if (!markupDrag.moved) state.markup.history.pop(); markupDrag = null; render(); return; }
+  if (markupDrag.move || markupDrag.handle != null) { if (!markupDrag.moved) state.markup.history.pop(); markupDrag = null; render(); const c = document.getElementById("markup-canvas"); if (c) c.style.cursor = ""; return; }
   // A mark just drawn is selected, as in Preview: its handles resize it and
   // Backspace deletes it, without switching to Move.
   if (state.markup) { markupSnapshot(); state.markup.shapes.push(markupDrag); state.markup.selected = state.markup.shapes.length - 1; render(); }
@@ -2024,6 +2122,7 @@ function handleMarkupKey(event) {
 }
 document.addEventListener("pointerdown", (event) => { if (event.target && event.target.id === "markup-canvas") markupDown(event); });
 window.addEventListener("pointermove", markupMove);
+document.addEventListener("pointermove", (event) => { if (event.target && event.target.id === "markup-canvas") markupCursor(event); });
 window.addEventListener("pointerup", markupUp);
 window.addEventListener("resize", () => { if (state.mode === "markup") drawMarkup(); });
 function selectedText() {
