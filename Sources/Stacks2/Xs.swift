@@ -9,6 +9,7 @@ final class XsStore: @unchecked Sendable {
     private let lock = NSLock()
     private var open = false
     private var failure: String?
+    private var http = false
 
     let storeURL: URL
 
@@ -52,6 +53,26 @@ final class XsStore: @unchecked Sendable {
         open = true
         failure = nil
         lock.unlock()
+        // http-nu answers the panel's stacks:// requests (SchemeHandler) with
+        // serve.nu, bundled beside panel.html; without it, the handler
+        // serves panel.html itself, as before
+        if let script = Bundle.module.url(forResource: "serve", withExtension: "nu") {
+            if let err = xs_http_load(script.path) {
+                NSLog("stacks2 http-nu: \(String(cString: err))")
+                xs_free_string(err)
+            } else {
+                lock.lock()
+                http = true
+                lock.unlock()
+            }
+        }
+    }
+
+    /// Whether http-nu answers the panel's requests.
+    var serves: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return http
     }
 
     func stop() {

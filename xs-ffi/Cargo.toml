@@ -12,7 +12,14 @@ name = "xs_ffi"
 crate-type = ["staticlib"]
 
 [dependencies]
-cross-stream = "=0.15.1"
+cross-stream = "=0.16.1"
+# http-nu, built in beside xs: answers the panel's stacks:// requests
+# with the Nushell script bundled with the app, on the same store
+http-nu = "=0.19.1"
+hyper = "1"
+http-body-util = "0.1"
+bytes = "1"
+arc-swap = "1"
 tokio = { version = "1", features = ["full"] }
 serde_json = "1"
 ssri = "9.2.0"
