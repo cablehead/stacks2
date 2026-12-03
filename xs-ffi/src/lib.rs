@@ -23,6 +23,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
+mod http;
+
 use tokio::runtime::Runtime;
 use tokio::sync::oneshot;
 use xs::{Frame, ReadOptions, Store, StoreError, StoreOptions, TTL};
