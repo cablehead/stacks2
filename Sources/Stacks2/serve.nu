@@ -1,7 +1,6 @@
-# The panel's server: http-nu, built into Stacks2, answers every stacks://
-# request with this closure, on Stacks2's own store (xs-ffi/src/http.rs).
-# For now it serves panel.html as the app did itself; the panel's parts move
-# here one at a time ("Stacks2 as a pipeline").
+# Answers every stacks:// request from Stacks2's panel. http-nu runs it
+# inside the app, on Stacks2's store (xs-ffi/src/http.rs). It serves
+# panel.html at / and nothing else yet.
 const PANEL = path self panel.html
 {|req|
   match $req.path {

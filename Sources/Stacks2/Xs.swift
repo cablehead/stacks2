@@ -53,9 +53,8 @@ final class XsStore: @unchecked Sendable {
         open = true
         failure = nil
         lock.unlock()
-        // http-nu answers the panel's stacks:// requests (SchemeHandler) with
-        // serve.nu, bundled beside panel.html; without it, the handler
-        // serves panel.html itself, as before
+        // Load serve.nu, so SchemeHandler can answer the panel's requests
+        // with it. If it fails, the log says why and panel.html is served.
         if let script = Bundle.module.url(forResource: "serve", withExtension: "nu") {
             if let err = xs_http_load(script.path) {
                 NSLog("stacks2 http-nu: \(String(cString: err))")
@@ -68,7 +67,7 @@ final class XsStore: @unchecked Sendable {
         }
     }
 
-    /// Whether http-nu answers the panel's requests.
+    /// True once serve.nu has loaded.
     var serves: Bool {
         lock.lock()
         defer { lock.unlock() }

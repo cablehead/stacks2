@@ -13,8 +13,7 @@ crate-type = ["staticlib"]
 
 [dependencies]
 cross-stream = "=0.16.1"
-# http-nu, built in beside xs: answers the panel's stacks:// requests
-# with the Nushell script bundled with the app, on the same store
+# runs serve.nu, the panel's server, inside the app (src/http.rs)
 http-nu = "=0.19.1"
 hyper = "1"
 http-body-util = "0.1"

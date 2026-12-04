@@ -1,8 +1,6 @@
-//! http-nu, built into Stacks2 beside xs. A Nushell script bundled with the
-//! app answers the panel's `stacks://` requests, using the store `xs_open`
-//! opened, in this process, so nothing listens on a port. Each answer goes
-//! back in pieces as http-nu makes it, so a stream such as Datastar's `/sse`
-//! reaches the page as it is sent.
+//! Runs the panel's server, `serve.nu`, with http-nu on the store `xs_open`
+//! opened. Requests are answered in this process, with no port. Each answer's
+//! body goes back in pieces as it is produced, so a stream such as `/sse` works.
 
 use std::ffi::{c_char, c_void};
 use std::path::PathBuf;
@@ -32,8 +30,8 @@ fn cancels() -> &'static Mutex<std::collections::HashMap<u64, oneshot::Sender<()
     CANCELS.get_or_init(|| Mutex::new(std::collections::HashMap::new()))
 }
 
-/// Loads the http-nu script at `path` on the open store (`xs_open` first).
-/// Returns NULL once loaded, or an error message (free it).
+/// Loads the script at `path`. Call once, after `xs_open`. Returns NULL, or
+/// an error message to free with `xs_free_string`.
 #[no_mangle]
 pub extern "C" fn xs_http_load(path: *const c_char) -> *mut c_char {
     match load(PathBuf::from(text(path))) {
@@ -61,25 +59,23 @@ fn load(path: PathBuf) -> Result<(), String> {
     Ok(())
 }
 
-/// What an answer's pieces are, in order, to the callback.
+/// The kind of each piece passed to the callback, in the order they come.
 pub const XS_HTTP_HEAD: i32 = 0; // JSON {"status": 200, "headers": {"name": "value"}}
 pub const XS_HTTP_BODY: i32 = 1; // a piece of the body
-pub const XS_HTTP_END: i32 = 2; // nothing more
-pub const XS_HTTP_ERROR: i32 = 3; // text saying what went wrong; nothing more
+pub const XS_HTTP_END: i32 = 2; // the answer is complete
+pub const XS_HTTP_ERROR: i32 = 3; // a message; ends the answer instead of XS_HTTP_END
 
-/// Called on one of xs's threads, once per piece. `data` is only valid
-/// during the call.
+/// Called on an xs thread for each piece. `data` is valid only during the call.
 pub type XsHttpCallback = extern "C" fn(ctx: *mut c_void, kind: i32, data: *const u8, len: usize);
 
 struct Ctx(*mut c_void);
-// The caller's context goes back to the caller's callback; xs never reads it.
+// The caller's ctx is only passed back to its callback, never read here.
 unsafe impl Send for Ctx {}
 unsafe impl Sync for Ctx {}
 
-/// Starts answering one request: `method`, `url` (its path and query are
-/// what the script sees), `headers` as a JSON object, and the body. Returns
-/// an id for `xs_http_cancel`. The callback gets the head, the body's
-/// pieces, then the end, or an error.
+/// Starts answering one request. `url` is its path and query, `headers` a
+/// JSON object. Returns an id for `xs_http_cancel`. The callback receives the
+/// head, the body's pieces and the end, or an error.
 #[no_mangle]
 pub extern "C" fn xs_http_request(
     method: *const c_char,
@@ -133,8 +129,8 @@ pub extern "C" fn xs_http_request(
             }
             Ok::<(), String>(())
         };
-        // Cancelled (the page went away): the answer is dropped, which ends
-        // the script's stream; the callback hears nothing more.
+        // On cancel, dropping the answer ends the script's stream, and the
+        // callback is not called again.
         tokio::select! {
             r = answer => match r {
                 Ok(()) => send(&ctx, XS_HTTP_END, b""),
@@ -147,7 +143,7 @@ pub extern "C" fn xs_http_request(
     id
 }
 
-/// Stops answering request `id`: its callback is called no more.
+/// Stops answering request `id`. Its callback is not called again.
 #[no_mangle]
 pub extern "C" fn xs_http_cancel(id: u64) {
     if let Some(stop) = cancels().lock().unwrap().remove(&id) {
