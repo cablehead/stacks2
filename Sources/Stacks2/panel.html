@@ -2583,13 +2583,16 @@ shell.addEventListener("input", (event) => {
 // test hatch with keyTimes().
 const keyLog = [];
 window.addEventListener("keydown", (event) => {
+  if (!event.ctrlKey) return;
+  // via swift: Stacks2's panel turned the key into a page event, stamped;
+  // via webkit: the key reached the page the ordinary way, unstamped, and
+  // waited is how long since WebKit made the event
   const s = window.__keySent;
-  if (!event.ctrlKey || !s) return;
   window.__keySent = null;
   const arrived = Date.now(), t0 = performance.now();
   // kept at once, with how long the page's own handlers took; the next frame
   // fills in toFrame, when the page draws frames (a hidden page doesn't)
-  const k = {key: event.key, held: s.held, toPage: arrived - s.sent, handled: null, toFrame: null};
+  const k = {key: event.key, via: s ? "swift" : "webkit", held: s ? s.held : null, toPage: s ? arrived - s.sent : null, waited: t0 - event.timeStamp, handled: null, toFrame: null};
   keyLog.push(k);
   if (keyLog.length > 200) keyLog.shift();
   setTimeout(() => { k.handled = performance.now() - t0; }, 0);
@@ -2597,7 +2600,7 @@ window.addEventListener("keydown", (event) => {
 }, true);
 window.keyTimes = () => {
   const stat = (k) => { const v = keyLog.map((x) => x[k]).filter((x) => x != null).sort((a, b) => a - b); return v.length ? {median: Math.round(v[v.length >> 1] * 10) / 10, slowest: Math.round(v[v.length - 1] * 10) / 10, n: v.length} : null; };
-  return keyLog.length ? {keys: keyLog.length, held: stat("held"), toPage: stat("toPage"), handled: stat("handled"), toFrame: stat("toFrame")} : {keys: 0};
+  return keyLog.length ? {keys: keyLog.length, via: keyLog.reduce((a, x) => ({...a, [x.via]: (a[x.via] || 0) + 1}), {}), held: stat("held"), toPage: stat("toPage"), waited: stat("waited"), handled: stat("handled"), toFrame: stat("toFrame")} : {keys: 0};
 };
 document.addEventListener("keydown", (event) => {
   if (!ready) return;
