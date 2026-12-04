@@ -1,3 +1,4 @@
+import CXs
 import AppKit
 import Carbon
 import WebKit
@@ -514,9 +515,89 @@ final class Bridge: NSObject, WKScriptMessageHandler {
     }
 }
 
+/// Answers the panel's stacks:// requests with serve.nu, through http-nu
+/// (xs_http_request). The body reaches WebKit piece by piece, so a stream
+/// such as /sse works. When serve.nu hasn't loaded, it serves panel.html
+/// from the bundle instead.
 @MainActor
 final class SchemeHandler: NSObject, WKURLSchemeHandler {
+    /// A request in progress: the WebKit task, and the id for xs_http_cancel.
+    final class Answer {
+        let task: any WKURLSchemeTask
+        let url: URL
+        var id: UInt64 = 0
+        init(task: any WKURLSchemeTask, url: URL) { self.task = task; self.url = url }
+    }
+    /// Requests in progress, by the key passed to xs_http_request as ctx.
+    static var answers: [UInt: Answer] = [:]
+    private static var nextKey: UInt = 1
+
     func webView(_ webView: WKWebView, start urlSchemeTask: any WKURLSchemeTask) {
+        guard appDelegate.xs.serves else { servePanel(urlSchemeTask); return }
+        let req = urlSchemeTask.request
+        let url = req.url ?? URL(string: "stacks://local/")!
+        // serve.nu gets the path and query, as a server would
+        var target = url.path.isEmpty ? "/" : url.path
+        if let q = url.query { target += "?" + q }
+        let headers = (try? JSONSerialization.data(withJSONObject: req.allHTTPHeaderFields ?? [:]))
+            .flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+        let body = req.httpBody ?? req.httpBodyStream.map(Self.readAll) ?? Data()
+        let key = Self.nextKey
+        Self.nextKey += 1
+        let answer = Answer(task: urlSchemeTask, url: url)
+        Self.answers[key] = answer
+        answer.id = body.withUnsafeBytes { raw in
+            xs_http_request(req.httpMethod ?? "GET", target, headers,
+                            raw.bindMemory(to: UInt8.self).baseAddress, body.count,
+                            answerPiece, UnsafeMutableRawPointer(bitPattern: key))
+        }
+    }
+
+    func webView(_ webView: WKWebView, stop urlSchemeTask: any WKURLSchemeTask) {
+        // WebKit forbids using the task after stop, so drop it before
+        // cancelling. A piece that arrives later finds no entry and is ignored.
+        guard let (key, answer) = Self.answers.first(where: { $0.value.task === urlSchemeTask }) else { return }
+        Self.answers[key] = nil
+        xs_http_cancel(answer.id)
+    }
+
+    /// Passes one piece of an answer to WebKit. Runs on the main thread.
+    static func piece(_ key: UInt, _ kind: Int32, _ data: Data) {
+        guard let answer = answers[key] else { return }
+        switch Int(kind) {
+        case Int(XS_HTTP_HEAD):
+            let head = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+            let status = head["status"] as? Int ?? 500
+            let fields = head["headers"] as? [String: String] ?? [:]
+            answer.task.didReceive(HTTPURLResponse(url: answer.url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: fields)!)
+        case Int(XS_HTTP_BODY):
+            answer.task.didReceive(data)
+        case Int(XS_HTTP_END):
+            answers[key] = nil
+            answer.task.didFinish()
+        default:
+            answers[key] = nil
+            let why = String(data: data, encoding: .utf8) ?? "http-nu failed"
+            NSLog("stacks2 http-nu: \(answer.url.absoluteString): \(why)")
+            answer.task.didFailWithError(NSError(domain: "stacks2.http-nu", code: 1, userInfo: [NSLocalizedDescriptionKey: why]))
+        }
+    }
+
+    private static func readAll(_ stream: InputStream) -> Data {
+        var data = Data()
+        stream.open()
+        defer { stream.close() }
+        var buffer = [UInt8](repeating: 0, count: 65536)
+        while stream.hasBytesAvailable {
+            let n = stream.read(&buffer, maxLength: buffer.count)
+            if n <= 0 { break }
+            data.append(buffer, count: n)
+        }
+        return data
+    }
+
+    /// Serves panel.html from the bundle, when serve.nu hasn't loaded.
+    private func servePanel(_ urlSchemeTask: any WKURLSchemeTask) {
         let url = urlSchemeTask.request.url
         guard url?.path == "/" || url?.path == "" || url?.path == nil else {
             fail(urlSchemeTask, status: 404)
@@ -543,8 +624,6 @@ final class SchemeHandler: NSObject, WKURLSchemeHandler {
         urlSchemeTask.didFinish()
     }
 
-    func webView(_ webView: WKWebView, stop urlSchemeTask: any WKURLSchemeTask) {}
-
     private func fail(_ task: any WKURLSchemeTask, status: Int) {
         let response = HTTPURLResponse(
             url: task.request.url ?? URL(string: "stacks://local/")!,
@@ -555,4 +634,12 @@ final class SchemeHandler: NSObject, WKURLSchemeHandler {
         task.didReceive(response)
         task.didFinish()
     }
+}
+
+/// Called by xs-ffi on its own thread for each piece. Copies the bytes, which
+/// are valid only during the call, and passes them to the main thread.
+private let answerPiece: xs_http_piece = { ctx, kind, data, len in
+    let key = UInt(bitPattern: ctx)
+    let bytes = (data != nil && len > 0) ? Data(bytes: data!, count: len) : Data()
+    DispatchQueue.main.async { MainActor.assumeIsolated { SchemeHandler.piece(key, kind, bytes) } }
 }
