@@ -2587,14 +2587,17 @@ window.addEventListener("keydown", (event) => {
   if (!event.ctrlKey || !s) return;
   window.__keySent = null;
   const arrived = Date.now(), t0 = performance.now();
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    keyLog.push({key: event.key, held: s.held, toPage: arrived - s.sent, toFrame: performance.now() - t0});
-    if (keyLog.length > 200) keyLog.shift();
-  }));
+  // kept at once, with how long the page's own handlers took; the next frame
+  // fills in toFrame, when the page draws frames (a hidden page doesn't)
+  const k = {key: event.key, held: s.held, toPage: arrived - s.sent, handled: null, toFrame: null};
+  keyLog.push(k);
+  if (keyLog.length > 200) keyLog.shift();
+  setTimeout(() => { k.handled = performance.now() - t0; }, 0);
+  requestAnimationFrame(() => requestAnimationFrame(() => { k.toFrame = performance.now() - t0; }));
 }, true);
 window.keyTimes = () => {
-  const stat = (k) => { const v = keyLog.map((x) => x[k]).sort((a, b) => a - b); return {median: Math.round(v[v.length >> 1] * 10) / 10, slowest: Math.round(v[v.length - 1] * 10) / 10}; };
-  return keyLog.length ? {keys: keyLog.length, held: stat("held"), toPage: stat("toPage"), toFrame: stat("toFrame")} : {keys: 0};
+  const stat = (k) => { const v = keyLog.map((x) => x[k]).filter((x) => x != null).sort((a, b) => a - b); return v.length ? {median: Math.round(v[v.length >> 1] * 10) / 10, slowest: Math.round(v[v.length - 1] * 10) / 10, n: v.length} : null; };
+  return keyLog.length ? {keys: keyLog.length, held: stat("held"), toPage: stat("toPage"), handled: stat("handled"), toFrame: stat("toFrame")} : {keys: 0};
 };
 document.addEventListener("keydown", (event) => {
   if (!ready) return;
