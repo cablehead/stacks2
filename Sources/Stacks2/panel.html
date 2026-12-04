@@ -2577,6 +2577,25 @@ shell.addEventListener("input", (event) => {
   } else return;
   render();
 });
+// Key timing: for each Ctrl key Swift hands the page, how long macOS held
+// it, how long it took to reach the page, and how long until the frame
+// after the page handled it. The last 200 are kept; read them through the
+// test hatch with keyTimes().
+const keyLog = [];
+window.addEventListener("keydown", (event) => {
+  const s = window.__keySent;
+  if (!event.ctrlKey || !s) return;
+  window.__keySent = null;
+  const arrived = Date.now(), t0 = performance.now();
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    keyLog.push({key: event.key, held: s.held, toPage: arrived - s.sent, toFrame: performance.now() - t0});
+    if (keyLog.length > 200) keyLog.shift();
+  }));
+}, true);
+window.keyTimes = () => {
+  const stat = (k) => { const v = keyLog.map((x) => x[k]).sort((a, b) => a - b); return {median: Math.round(v[v.length >> 1] * 10) / 10, slowest: Math.round(v[v.length - 1] * 10) / 10}; };
+  return keyLog.length ? {keys: keyLog.length, held: stat("held"), toPage: stat("toPage"), toFrame: stat("toFrame")} : {keys: 0};
+};
 document.addEventListener("keydown", (event) => {
   if (!ready) return;
   const id = event.target && event.target.id;

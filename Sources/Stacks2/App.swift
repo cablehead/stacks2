@@ -448,7 +448,11 @@ final class StacksPanel: NSPanel {
 
     override func sendEvent(_ event: NSEvent) {
         if event.type == .keyDown, let script = panelChordScript(event), let web = contentView as? WKWebView {
-            web.evaluateJavaScript(script, completionHandler: nil)
+            // When the key left here, and how long macOS held it before, for
+            // the page's key timing (keyTimes in panel.html)
+            let sent = Date().timeIntervalSince1970 * 1000
+            let held = (ProcessInfo.processInfo.systemUptime - event.timestamp) * 1000
+            web.evaluateJavaScript("window.__keySent={sent:\(sent),held:\(held)};" + script, completionHandler: nil)
             return
         }
         super.sendEvent(event)
