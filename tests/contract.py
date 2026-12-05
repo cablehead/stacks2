@@ -118,6 +118,8 @@ def n3_parts(pg):
       return {right: Math.abs(m.right - b.right), bottom: Math.abs(m.bottom - s.bottom), bg: c.backgroundColor}; })()""")
     assert m["right"] < 2 and m["bottom"] < 2, f"the Actions menu doesn't rise from the footer with its right edge on its button: {m}"
     assert m["bg"] == grey("--neutral-3"), f"the Actions menu isn't solid: {m['bg']}"
+    sizes = pg.evaluate("[getComputedStyle(document.querySelector('.menu-rows .terserow')).fontSize, getComputedStyle(document.querySelector('.footer')).fontSize]")
+    assert sizes[0] == sizes[1], f"a menu row is {sizes[0]}, the footer {sizes[1]}"
 
 
 def seed(pg):
