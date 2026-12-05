@@ -135,8 +135,8 @@
     font-size: var(--font-size--1);
     gap: 4px;
   }
-  .key { display: inline-block; text-align: center; background: var(--neutral-4); border-radius: var(--border-radius-1); padding: 0 4px; }
-  .key svg { position: relative; top: var(--border-width-1); }
+  /* a key, as n3 draws one (www/notes.css kbd, and the footer's square caps) */
+  kbd { display: inline-grid; place-items: center; min-width: 1.6em; height: 1.6em; padding: 0 0.4em; line-height: 1; border-radius: 5px; background: var(--neutral-4); color: var(--neutral-1-on); font-family: inherit; font-size: var(--font-size--1); }
   .overlay { position: absolute; z-index: var(--zindex-dialog); background: var(--panel); box-shadow: var(--shadow-2); font-size: var(--font-size--1); }
   .menu-bottom { width: 40ch; max-height: 10.5lh; bottom: 0; right: 4ch; border-radius: var(--border-radius-2) var(--border-radius-2) 0 0; display: flex; flex-direction: column; overflow: hidden; }
   .menu-top { top: 0; border-radius: 0 0 var(--border-radius-2) var(--border-radius-2); padding: var(--size--2); }
@@ -315,7 +315,7 @@ function keyGlyph(part) {
   return esc(part);
 }
 function keys(parts) {
-  return `<span class="row keys">${parts.map((part) => `<span class="key">${keyGlyph(part)}</span>`).join("")}</span>`;
+  return `<span class="row keys">${parts.map((part) => `<kbd>${keyGlyph(part)}</kbd>`).join("")}</span>`;
 }
 function clone(value) { return JSON.parse(JSON.stringify(value)); }
 function xsCall(cmd) {
