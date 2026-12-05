@@ -1153,7 +1153,7 @@ function render() {
   const clip = currentClip();
   const stackWide = state.focus === "stack";
   shell.innerHTML = `
-    ${state.mode === "markup" ? markupTop() : state.mode === "edit" ? "" : `<div class="top">
+    ${state.mode === "markup" ? markupTop() : state.mode === "edit" || state.mode === "settings" ? "" : `<div class="top">
       <div>&gt;</div>
       <div class="filter-grow no-drag"><input id="filter-input" spellcheck="false" placeholder="Type to filter..." value="${esc(state.filter)}"></div>
       <span class="vdiv"></span>

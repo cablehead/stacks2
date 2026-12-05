@@ -93,6 +93,7 @@ def settings_n3(pg):
     pg.wait_for_selector(".settings > .card")
     names = pg.evaluate("[...document.querySelectorAll('.settings .card-head')].map(h => h.textContent.trim())")
     assert names == ["Panel", "Shortcut", "Password apps"], f"the settings cards are {names}"
+    assert pg.locator(".top").count() == 0, "the filter bar shows while settings is open"
     beside = pg.evaluate("(() => { const t = document.querySelector('.settings dt').getBoundingClientRect(), d = document.querySelector('.settings dd').getBoundingClientRect(); return d.left > t.right && Math.abs(d.top - t.top) < 12; })()")
     assert beside, "a setting's control isn't beside its name"
     pg.fill("#opacity-input", "60")
