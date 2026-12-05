@@ -175,8 +175,10 @@
   .settings dd > input[type=range] { flex: 1; }
   .settings dd > ul { flex: 1; display: flex; flex-wrap: wrap; column-gap: var(--size-1); margin: 0; padding: 0; list-style: none; }
   .settings dd > ul > li { flex: 1 1 12rem; display: flex; justify-content: space-between; align-items: center; padding: 2px 0; }
-  /* settings opens over the stage, with room to read */
-  .settings-pane { inset: var(--size--1); overflow: auto; padding: var(--size-0); border-radius: var(--border-radius-2); }
+  /* settings opens over the stage, with room to read, solid as n3's menus are */
+  .stage:has(.settings-pane) .meta { display: none; }
+  .settings .stack-tab { max-width: none; }
+  .settings-pane { inset: var(--size--1); overflow: auto; padding: var(--size-0); border-radius: var(--border-radius-2); background: var(--neutral-1); }
   .empty { color: var(--neutral-1-dim); padding: 4px; }
 </style>
 </head>
