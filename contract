@@ -1,0 +1,5 @@
+#!/bin/sh
+# Checks every promise in contract.json in WebKit (tests/contract.py), with a
+# Python that has Playwright and its WebKit: STACKS2_PYTHON, or python3.
+cd "$(dirname "$0")"
+exec "${STACKS2_PYTHON:-python3}" tests/contract.py "$@"

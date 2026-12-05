@@ -1,0 +1,9 @@
+{
+  "about": "What the panel promises, each checked by tests/contract.py in WebKit on panel.html, with a stand-in for the app's store. Run ./contract before each commit.",
+  "promises": [
+    {"id": "menu.over", "says": "the Actions menu (Cmd+K) draws over the clip's details, so every row in view can be read and clicked"},
+    {"id": "type.mono", "says": "the panel's text is the system's mono font at 16 px, with its normal letter spacing"},
+    {"id": "rows.tight", "says": "a clip row is padded 4 px by 8 px and a row's gaps are tight, as n3's menu rows are"},
+    {"id": "seed", "says": "an empty store opens on the sample stacks, with the newest clip picked"}
+  ]
+}

@@ -1,0 +1,114 @@
+"""The panel's contract: each promise in contract.json, checked in WebKit.
+
+panel.html is served from Sources/Stacks2 with a stand-in for the app's
+store (window.webkit.messageHandlers.stacks), so no app, store or window is
+needed and nothing shows on screen.
+
+  ./contract                    every promise
+  STACKS2_ONLY=menu.over ./contract
+"""
+import functools, http.server, json, os, socketserver, sys, threading
+from playwright.sync_api import sync_playwright
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SRC = os.path.join(ROOT, "Sources", "Stacks2")
+IDS = open(os.path.join(ROOT, "tests", "ids.txt")).read().split()
+
+# The app's store, as the panel reaches it: append, log and cas, answered
+# the way Xs.swift answers them.
+STUB = """
+(() => { const ids = %s; let n = 0; const frames = [], cas = {};
+  window.webkit = {messageHandlers: {stacks: {postMessage: (m) => {
+    let out = null;
+    if (m.cmd === 'append') { const id = ids[n++]; const hash = m.body ? 'h' + id : null; if (hash) cas[hash] = m.body; const f = {id, topic: m.topic, meta: m.meta, hash}; frames.push(f); out = f; }
+    else if (m.cmd === 'log') out = frames.slice();
+    else if (m.cmd === 'cas') out = {text: cas[m.hash] || ''};
+    if (m.id) setTimeout(() => window.__xsDone(m.id, out), 0);
+  }}}};
+})();""" % json.dumps(IDS)
+
+
+def serve():
+    socketserver.TCPServer.allow_reuse_address = True
+    class Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a): pass
+    srv = socketserver.TCPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=SRC))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv.server_address[1]
+
+
+def panel(b, port, width=1000, height=640):
+    pg = b.new_page(viewport={"width": width, "height": height})
+    pg.add_init_script(STUB)
+    pg.goto(f"http://127.0.0.1:{port}/panel.html")
+    pg.wait_for_function("window.__stacksReady === true", timeout=10000)
+    return pg
+
+
+def style(pg, sel, props):
+    return pg.evaluate("([s, ps]) => { const c = getComputedStyle(document.querySelector(s)); return Object.fromEntries(ps.map(p => [p, c[p]])); }", [sel, props])
+
+
+def menu_over(pg):
+    pg.keyboard.press("Meta+k")
+    pg.wait_for_selector(".menu-rows")
+    # each row in view in the menu's scrolling box; rows scrolled out of it don't count
+    covered = pg.evaluate("""() => { const box = document.querySelector('.menu-rows').getBoundingClientRect();
+      return [...document.querySelectorAll('.menu-rows > *')].filter(r => {
+      const b = r.getBoundingClientRect(); if (!b.height || b.top < box.top || b.bottom > box.bottom) return false;
+      const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+      return !(hit && r.contains(hit) || hit === r);
+    }).map(r => r.textContent.trim().slice(0, 30)) }""")
+    assert not covered, f"rows of the Actions menu are covered: {covered}"
+
+
+def type_mono(pg):
+    s = style(pg, "body", ["fontFamily", "fontSize", "letterSpacing"])
+    assert s["fontFamily"].startswith("ui-monospace"), f"the body's font is {s['fontFamily']}"
+    assert s["fontSize"] == "16px", f"the body's size is {s['fontSize']}"
+    assert s["letterSpacing"] in ("normal", "0px"), f"the body's letter spacing is {s['letterSpacing']}"
+
+
+def rows_tight(pg):
+    s = style(pg, ".terserow", ["paddingTop", "paddingLeft", "columnGap"])
+    assert (s["paddingTop"], s["paddingLeft"]) == ("4px", "8px"), f"a row's padding is {s['paddingTop']} by {s['paddingLeft']}"
+    assert s["columnGap"] == "6px", f"a row's gap is {s['columnGap']}"
+
+
+def seed(pg):
+    names = pg.evaluate("state.stacks.map(s => s.name)")
+    for n in ["Yak", "Research", "Notes"]:
+        assert n in names, f"no sample stack {n}: {names}"
+    picked = pg.evaluate("document.querySelector('.terserow.selected, .terserow[aria-selected=true], .terserow.hover')?.textContent || ''")
+    assert "Ship the panel" in picked or pg.locator("text=Ship the panel").count() > 0, "the newest clip isn't shown"
+
+
+CHECKS = {"menu.over": menu_over, "type.mono": type_mono, "rows.tight": rows_tight, "seed": seed}
+
+
+def main():
+    promises = json.load(open(os.path.join(ROOT, "contract.json")))["promises"]
+    missing = [p["id"] for p in promises if p["id"] not in CHECKS]
+    if missing: raise SystemExit(f"no check for: {', '.join(missing)}")
+    if os.environ.get("STACKS2_ONLY"): promises = [p for p in promises if p["id"] in os.environ["STACKS2_ONLY"].split(",")]
+    port = serve()
+    failed = 0
+    with sync_playwright() as p:
+        b = p.webkit.launch()
+        for pr in promises:
+            pg = panel(b, port)
+            try:
+                CHECKS[pr["id"]](pg)
+                print(f"ok      {pr['id']}: {pr['says']}")
+            except Exception as e:
+                failed += 1
+                print(f"BROKEN  {pr['id']}: {pr['says']}\n        {str(e).splitlines()[0]}")
+            finally:
+                pg.close()
+        b.close()
+    print(f"{len(promises) - failed} of {len(promises)} promises kept")
+    sys.exit(1 if failed else 0)
+
+
+if __name__ == "__main__":
+    main()
