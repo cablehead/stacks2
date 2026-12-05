@@ -15,7 +15,7 @@ let package = Package(
             name: "Stacks2",
             dependencies: ["CXs"],
             exclude: ["datastar.js"],
-            resources: [.copy("panel.html"), .copy("clipboard.nu"), .copy("serve.nu")],
+            resources: [.copy("panel.html"), .copy("stellar.css"), .copy("clipboard.nu"), .copy("serve.nu")],
             linkerSettings: [
                 .unsafeFlags(["-L", "\(root)/xs-ffi/target/release"]),
                 .linkedLibrary("iconv"),

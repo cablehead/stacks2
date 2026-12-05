@@ -137,9 +137,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let config = WKWebViewConfiguration()
         config.setURLSchemeHandler(handler, forURLScheme: "stacks")
         config.userContentController.add(bridge, name: "stacks")
-        // The panel's settings start from the saved shortcut and password apps.
+        // The panel's settings start from the saved shortcut, password apps
+        // and opacity.
+        let opacity = UserDefaults.standard.object(forKey: "panelOpacity") as? Int ?? 98
         config.userContentController.addUserScript(WKUserScript(
-            source: "window.stacksShortcut = \(shortcut.json); window.stacksPasswordApps = \(PasswordApps.json); window.stacksPasswordAppsDefault = \(PasswordApps.defaultsJSON);",
+            source: "window.stacksShortcut = \(shortcut.json); window.stacksPasswordApps = \(PasswordApps.json); window.stacksPasswordAppsDefault = \(PasswordApps.defaultsJSON); window.stacksOpacity = \(opacity);",
             injectionTime: .atDocumentStart,
             forMainFrameOnly: true
         ))
@@ -232,6 +234,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let front = NSWorkspace.shared.frontmostApplication,
            front.processIdentifier != ProcessInfo.processInfo.processIdentifier {
             previousApp = front
+            // settings offers to add it as a password app
+            if let id = front.bundleIdentifier,
+               let data = try? JSONSerialization.data(withJSONObject: ["id": id, "name": front.localizedName ?? id]),
+               let json = String(data: data, encoding: .utf8) {
+                webView?.evaluateJavaScript("window.__previousApp && window.__previousApp(\(json))", completionHandler: nil)
+            }
         }
         // tauri-nspanel's show: order front regardless of which app is
         // active, then make the panel key. Stacks2 is never activated.
@@ -368,6 +376,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             shortcut.command = body["command"] as? Bool ?? false
             shortcut.save()
             hotkey.register(shortcut)
+        case "opacity":
+            if let value = body["value"] as? Int { UserDefaults.standard.set(min(100, max(50, value)), forKey: "panelOpacity") }
         case "passwordApps":
             let apps = (body["apps"] as? [[String: Any]] ?? []).compactMap { app -> PasswordApp? in
                 guard let id = app["id"] as? String, let name = app["name"] as? String else { return nil }
@@ -596,15 +606,18 @@ final class SchemeHandler: NSObject, WKURLSchemeHandler {
         return data
     }
 
-    /// Serves panel.html from the bundle, when serve.nu hasn't loaded.
+    /// Serves panel.html, and the stellar.css it links, from the bundle, when
+    /// serve.nu hasn't loaded.
     private func servePanel(_ urlSchemeTask: any WKURLSchemeTask) {
         let url = urlSchemeTask.request.url
-        guard url?.path == "/" || url?.path == "" || url?.path == nil else {
+        let path = url?.path ?? "/"
+        let (name, ext, type) = path == "/stellar.css" ? ("stellar", "css", "text/css; charset=utf-8") : ("panel", "html", "text/html; charset=utf-8")
+        guard path == "/" || path == "" || path == "/stellar.css" else {
             fail(urlSchemeTask, status: 404)
             return
         }
         guard
-            let file = Bundle.module.url(forResource: "panel", withExtension: "html"),
+            let file = Bundle.module.url(forResource: name, withExtension: ext),
             let data = try? Data(contentsOf: file)
         else {
             fail(urlSchemeTask, status: 500)
@@ -615,7 +628,7 @@ final class SchemeHandler: NSObject, WKURLSchemeHandler {
             statusCode: 200,
             httpVersion: "HTTP/1.1",
             headerFields: [
-                "Content-Type": "text/html; charset=utf-8",
+                "Content-Type": type,
                 "Content-Length": String(data.count),
             ]
         )!
