@@ -596,15 +596,18 @@ final class SchemeHandler: NSObject, WKURLSchemeHandler {
         return data
     }
 
-    /// Serves panel.html from the bundle, when serve.nu hasn't loaded.
+    /// Serves panel.html, and the stellar.css it links, from the bundle, when
+    /// serve.nu hasn't loaded.
     private func servePanel(_ urlSchemeTask: any WKURLSchemeTask) {
         let url = urlSchemeTask.request.url
-        guard url?.path == "/" || url?.path == "" || url?.path == nil else {
+        let path = url?.path ?? "/"
+        let (name, ext, type) = path == "/stellar.css" ? ("stellar", "css", "text/css; charset=utf-8") : ("panel", "html", "text/html; charset=utf-8")
+        guard path == "/" || path == "" || path == "/stellar.css" else {
             fail(urlSchemeTask, status: 404)
             return
         }
         guard
-            let file = Bundle.module.url(forResource: "panel", withExtension: "html"),
+            let file = Bundle.module.url(forResource: name, withExtension: ext),
             let data = try? Data(contentsOf: file)
         else {
             fail(urlSchemeTask, status: 500)
@@ -615,7 +618,7 @@ final class SchemeHandler: NSObject, WKURLSchemeHandler {
             statusCode: 200,
             httpVersion: "HTTP/1.1",
             headerFields: [
-                "Content-Type": "text/html; charset=utf-8",
+                "Content-Type": type,
                 "Content-Length": String(data.count),
             ]
         )!
