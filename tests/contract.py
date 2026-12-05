@@ -105,6 +105,20 @@ def settings_n3(pg):
     assert pg.evaluate("state.passwordApps.some(a => a.id === 'com.example.vault')"), "the app you were in wasn't added"
 
 
+def n3_parts(pg):
+    grey = lambda v: pg.evaluate(f"(() => {{ const d = document.createElement('div'); d.style.background = 'var({v})'; document.body.append(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; }})()")
+    bg = lambda sel: pg.evaluate(f"getComputedStyle(document.querySelector('{sel}')).backgroundColor")
+    assert bg(".footer") == grey("--neutral-3"), "the footer isn't n3's bar grey"
+    assert bg(".top") == grey("--neutral-3"), "the top bar isn't n3's bar grey"
+    assert bg(".terserow.highlight") == grey("--neutral-3"), "a picked row isn't n3's picked grey"
+    assert pg.locator(".meta.card").count() == 1, "the details box isn't an n3 card"
+    pg.keyboard.press("Meta+k"); pg.wait_for_selector(".menu-rows")
+    m = pg.evaluate("""(() => { const m = document.querySelector('.menu-bottom').getBoundingClientRect(), s = document.querySelector('.stage').getBoundingClientRect(), c = getComputedStyle(document.querySelector('.menu-bottom'));
+      return {mid: Math.abs((m.left + m.right) / 2 - (s.left + s.right) / 2), bottom: Math.abs(m.bottom - s.bottom), bg: c.backgroundColor}; })()""")
+    assert m["mid"] < 2 and m["bottom"] < 2, f"the Actions menu doesn't rise from the middle of the footer: {m}"
+    assert m["bg"] == grey("--neutral-3"), f"the Actions menu isn't solid: {m['bg']}"
+
+
 def seed(pg):
     names = pg.evaluate("state.stacks.map(s => s.name)")
     for n in ["Yak", "Research", "Notes"]:
@@ -113,7 +127,7 @@ def seed(pg):
     assert "Ship the panel" in picked or pg.locator("text=Ship the panel").count() > 0, "the newest clip isn't shown"
 
 
-CHECKS = {"menu.over": menu_over, "type.mono": type_mono, "rows.tight": rows_tight, "picked.clip": picked_clip, "settings.n3": settings_n3, "seed": seed}
+CHECKS = {"menu.over": menu_over, "type.mono": type_mono, "rows.tight": rows_tight, "picked.clip": picked_clip, "settings.n3": settings_n3, "n3.parts": n3_parts, "seed": seed}
 
 
 def main():

@@ -70,26 +70,29 @@
     display: flex;
     align-items: center;
     gap: 4px;
-    padding: 4px var(--size--2) 4px var(--size-0);
-    border-bottom: var(--border-width-1) solid var(--neutral-4);
+    padding: var(--size--2) var(--size-1);
+    background: var(--neutral-3);
+    box-shadow: inset 0 -1px 0 var(--neutral-4);
     flex: none;
   }
   .top .no-drag, .top input, .top button { -webkit-app-region: no-drag; }
   .top .hoverable, .top button { font-size: var(--font-size--1); }
   .filter-grow { flex: 1; min-width: 0; }
   .vdiv { width: var(--border-width-1); height: var(--font-line-height-0); background: var(--neutral-4); flex: none; }
-  .hoverable { border-radius: var(--border-radius-0); padding: 4px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
-  .hoverable:hover { background: var(--neutral-3); }
+  /* a small button, as n3's .icon-btn */
+  .hoverable { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 24px; height: 22px; padding: 0 3px; border-radius: 6px; color: var(--neutral-1-on); white-space: nowrap; cursor: pointer; }
+  .hoverable:hover { background: var(--neutral-4); }
   .stage { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; padding: var(--size--2); overflow: hidden; }
   .cols { flex: 1; display: flex; min-height: 0; gap: 4px; overflow: hidden; }
   .col { flex: 1; max-width: 14ch; overflow-y: auto; padding-right: 4px; border-right: var(--border-width-1) solid var(--neutral-4); min-height: 0; }
   .col.wide { max-width: 20ch; }
   .previews { flex: 3; min-width: 0; overflow: auto; container-type: size; display: flex; flex-direction: column; }
   .previews.doc { --dim: 0.8; }
-  .terserow { display: flex; width: 100%; gap: 6px; overflow: hidden; padding: 4px 8px; border-radius: var(--border-radius-1); cursor: pointer; }
-  .terserow:hover, .terserow.hover { background: var(--neutral-3); }
-  .terserow.selected { background: var(--neutral-4); }
-  .terserow.highlight { background: var(--primary-4); color: var(--primary-4-on); }
+  /* a row, as n3's document clip list: dim until picked; the column you're in
+     shows its pick in n3's picked grey, the other column more quietly */
+  .terserow { display: flex; width: 100%; gap: 6px; overflow: hidden; padding: 4px 8px; border-radius: 4px; color: var(--neutral-1-dim); cursor: pointer; }
+  .terserow.highlight { background: var(--neutral-3); color: var(--neutral-1-on); }
+  .terserow.selected { background: var(--neutral-2); color: var(--neutral-1-on); }
   .terserow .name { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .terserow .icon { width: 2ch; flex: none; }
   .preview { padding: 4px 0; }
@@ -102,21 +105,10 @@
   .preview .body { padding: 0 var(--size--2); white-space: pre-wrap; }
   .preview img { width: auto; max-height: 90cqh; }
   .markdown { padding: 0 var(--size-0); }
-  .meta {
-    position: absolute;
-    width: 47ch;
-    right: 0;
-    bottom: 0;
-    /* under the menus, which are dialogs */
-    z-index: var(--zindex-drawer);
-    font-size: var(--font-size--1);
-    padding: 4px 0 4px var(--size--2);
-    border-radius: var(--border-radius-2) 0 0 0;
-    background: var(--panel);
-    box-shadow: var(--shadow-2);
-  }
+  /* the clip's details: an n3 card in the corner, under the menus */
+  .meta { position: absolute; width: 56ch; right: 0; bottom: 0; z-index: var(--zindex-drawer); font-size: var(--font-size--1); border-radius: 8px 0 0 0; }
   .meta-row { display: flex; width: 100%; }
-  .meta-row .k { width: 16ch; flex: none; }
+  .meta-row .k { width: 16ch; flex: none; color: var(--neutral-1-dim); }
   .meta-row .v { overflow-wrap: anywhere; min-width: 0; }
   .meta-row .v.line { display: flex; gap: 8px; align-items: baseline; padding-right: var(--size--2); }
   .meta-row .v.line .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
@@ -124,24 +116,19 @@
   .dim { color: var(--neutral-1-dim); }
   .shot { position: relative; width: fit-content; max-width: 100%; }
   .shot .mark { position: absolute; outline: var(--border-width-2) solid var(--primary-6); background: color-mix(in oklch, var(--primary-6) 35%, transparent); border-radius: var(--border-radius-0); pointer-events: none; }
-  .footer {
-    flex: none;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 4px var(--size--2) 4px var(--size-0);
-    background: var(--neutral-2);
-    box-shadow: var(--shadow-1);
-    font-size: var(--font-size--1);
-    gap: 4px;
-  }
+  /* the footer, as n3's */
+  .footer { flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--size-1); padding: var(--size--2) var(--size-1); font-size: var(--font-size--1); color: var(--neutral-1-dim); background: var(--neutral-3); box-shadow: inset 0 1px 0 var(--neutral-4); }
   /* a key, as n3 draws one (www/notes.css kbd, and the footer's square caps) */
   kbd { display: inline-grid; place-items: center; min-width: 1.6em; height: 1.6em; padding: 0 0.4em; line-height: 1; border-radius: 5px; background: var(--neutral-4); color: var(--neutral-1-on); font-family: inherit; font-size: var(--font-size--1); }
-  .overlay { position: absolute; z-index: var(--zindex-dialog); background: var(--panel); box-shadow: var(--shadow-2); font-size: var(--font-size--1); }
-  .menu-bottom { width: 40ch; max-height: 10.5lh; bottom: 0; right: 4ch; border-radius: var(--border-radius-2) var(--border-radius-2) 0 0; display: flex; flex-direction: column; overflow: hidden; }
-  .menu-top { top: 0; border-radius: 0 0 var(--border-radius-2) var(--border-radius-2); padding: var(--size--2); }
-  .menu-search { padding: var(--size--2); border-bottom: var(--border-width-1) solid var(--neutral-4); flex: none; }
-  .menu-rows { overflow: auto; padding: var(--size--2); flex: 1; min-height: 0; }
+  /* the menus, as n3's Cmd+K menu: solid, rising from the middle of the footer */
+  .overlay { position: absolute; z-index: var(--zindex-dialog); background: var(--neutral-3); color: var(--neutral-1-on); box-shadow: var(--shadow-3); }
+  .menu-bottom { bottom: 0; left: 50%; translate: -50% 0; width: min(28rem, 100%); max-height: 70%; border-radius: 8px 8px 0 0; display: flex; flex-direction: column; overflow: hidden; }
+  .menu-top { top: 0; border-radius: 0 0 8px 8px; padding: 4px 0; }
+  .menu-search { padding: var(--size--1) 12px; flex: none; }
+  .menu-rows { overflow: auto; padding: 4px 0; border-top: var(--border-width-1) solid var(--neutral-4); flex: 1; min-height: 0; }
+  .overlay .terserow { padding: 4px 12px; border-radius: 0; color: var(--neutral-1-on); }
+  .overlay .terserow.hover { background: var(--neutral-4); }
+  .overlay .terserow.hover kbd { background: var(--neutral-5); }
   .rename-back { position: absolute; inset: 0; z-index: var(--zindex-important); padding: var(--size--2); background: transparent; }
   .rename-card { height: 100%; background: var(--panel); box-shadow: var(--shadow-2); border-radius: var(--border-radius-2); padding: var(--size-0); }
   .rename-card textarea { height: 100%; resize: none; }
@@ -1174,7 +1161,7 @@ function render() {
         </div>
         <div class="previews" id="col-preview"></div>
       </div>` : `<div class="empty">no matches</div>`}
-      ${state.mode !== "settings" && (clip || stack) ? `<div class="meta">${metaRows()}</div>` : ""}
+      ${state.mode !== "settings" && (clip || stack) ? `<div class="meta card">${metaRows()}</div>` : ""}
       ${overlay()}
     </div>
     <footer class="footer">
