@@ -6,7 +6,7 @@
     {"id": "rows.tight", "says": "a clip row is padded 4 px by 8 px and a row's gaps are tight, as n3's menu rows are"},
     {"id": "picked.clip", "says": "in the main pane, the clips not picked show at 0.6, as n3's do, and the picked clip is lit and lifted with a shadow; the panel is nearly opaque"},
     {"id": "settings.n3", "says": "settings is n3's settings component: a card per section, each setting named beside its control, with the filter bar hidden while it is open; the opacity slider changes how see-through the panel is, and a password app can be added from the app you were in"},
-    {"id": "n3.parts", "says": "the menus, footer, top bar, rows, small buttons and details box use n3's rules: the Actions menu is solid and rises from the middle of the footer, the footer and top bar are n3's bar grey, a picked row is n3's picked grey, and the details box is an n3 card"},
+    {"id": "n3.parts", "says": "the menus, footer, top bar, rows, small buttons and details box use n3's rules: the Actions menu is solid and rises from the footer, its right edge on its button, the footer and top bar are n3's bar grey, a picked row is n3's picked grey, and the details box is an n3 card"},
     {"id": "seed", "says": "an empty store opens on the sample stacks, with the newest clip picked"}
   ]
 }

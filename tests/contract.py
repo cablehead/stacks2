@@ -12,20 +12,21 @@ from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "Sources", "Stacks2")
-IDS = open(os.path.join(ROOT, "tests", "ids.txt")).read().split()
 
 # The app's store, as the panel reaches it: append, log and cas, answered
 # the way Xs.swift answers them.
 STUB = """
-(() => { const ids = %s; let n = 0; const frames = [], cas = {};
+(() => { let n = 0; const frames = [], cas = {};
+  // a frame id as xs makes one, a SCRU128: the time in ms, a counter, random bits
+  const scru = () => ((BigInt(Date.now()) << 80n) | (BigInt(++n) << 32n) | BigInt(Math.floor(Math.random() * 2 ** 32))).toString(36).padStart(25, '0');
   window.webkit = {messageHandlers: {stacks: {postMessage: (m) => {
     let out = null;
-    if (m.cmd === 'append') { const id = ids[n++]; const hash = m.body ? 'h' + id : null; if (hash) cas[hash] = m.body; const f = {id, topic: m.topic, meta: m.meta, hash}; frames.push(f); out = f; }
+    if (m.cmd === 'append') { const id = scru(); const hash = m.body ? 'h' + id : null; if (hash) cas[hash] = m.body; const f = {id, topic: m.topic, meta: m.meta, hash}; frames.push(f); out = f; }
     else if (m.cmd === 'log') out = frames.slice();
     else if (m.cmd === 'cas') out = {text: cas[m.hash] || ''};
     if (m.id) setTimeout(() => window.__xsDone(m.id, out), 0);
   }}}};
-})();""" % json.dumps(IDS)
+})();"""
 
 
 def serve():
@@ -113,9 +114,9 @@ def n3_parts(pg):
     assert bg(".terserow.highlight") == grey("--neutral-3"), "a picked row isn't n3's picked grey"
     assert pg.locator(".meta.card").count() == 1, "the details box isn't an n3 card"
     pg.keyboard.press("Meta+k"); pg.wait_for_selector(".menu-rows")
-    m = pg.evaluate("""(() => { const m = document.querySelector('.menu-bottom').getBoundingClientRect(), s = document.querySelector('.stage').getBoundingClientRect(), c = getComputedStyle(document.querySelector('.menu-bottom'));
-      return {mid: Math.abs((m.left + m.right) / 2 - (s.left + s.right) / 2), bottom: Math.abs(m.bottom - s.bottom), bg: c.backgroundColor}; })()""")
-    assert m["mid"] < 2 and m["bottom"] < 2, f"the Actions menu doesn't rise from the middle of the footer: {m}"
+    m = pg.evaluate("""(() => { const m = document.querySelector('.menu-bottom').getBoundingClientRect(), s = document.querySelector('.stage').getBoundingClientRect(), b = document.querySelector('.footer [data-act="back"]').getBoundingClientRect(), c = getComputedStyle(document.querySelector('.menu-bottom'));
+      return {right: Math.abs(m.right - b.right), bottom: Math.abs(m.bottom - s.bottom), bg: c.backgroundColor}; })()""")
+    assert m["right"] < 2 and m["bottom"] < 2, f"the Actions menu doesn't rise from the footer with its right edge on its button: {m}"
     assert m["bg"] == grey("--neutral-3"), f"the Actions menu isn't solid: {m['bg']}"
 
 

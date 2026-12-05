@@ -120,9 +120,9 @@
   .footer { flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--size-1); padding: var(--size--2) var(--size-1); font-size: var(--font-size--1); color: var(--neutral-1-dim); background: var(--neutral-3); box-shadow: inset 0 1px 0 var(--neutral-4); }
   /* a key, as n3 draws one (www/notes.css kbd, and the footer's square caps) */
   kbd { display: inline-grid; place-items: center; min-width: 1.6em; height: 1.6em; padding: 0 0.4em; line-height: 1; border-radius: 5px; background: var(--neutral-4); color: var(--neutral-1-on); font-family: inherit; font-size: var(--font-size--1); }
-  /* the menus, as n3's Cmd+K menu: solid, rising from the middle of the footer */
+  /* the menus, as n3's Cmd+K menu: solid, rising from the footer, right edge on their button */
   .overlay { position: absolute; z-index: var(--zindex-dialog); background: var(--neutral-3); color: var(--neutral-1-on); box-shadow: var(--shadow-3); }
-  .menu-bottom { bottom: 0; left: 50%; translate: -50% 0; width: min(28rem, 100%); max-height: 70%; border-radius: 8px 8px 0 0; display: flex; flex-direction: column; overflow: hidden; }
+  .menu-bottom { bottom: 0; width: min(28rem, 100%); max-height: 70%; border-radius: 8px 8px 0 0; display: flex; flex-direction: column; overflow: hidden; }
   .menu-top { top: 0; border-radius: 0 0 8px 8px; padding: 4px 0; }
   .menu-search { padding: var(--size--1) 12px; flex: none; }
   .menu-rows { overflow: auto; padding: 4px 0; border-top: var(--border-width-1) solid var(--neutral-4); flex: 1; min-height: 0; }
@@ -1312,10 +1312,13 @@ function row(name, icon, selected, highlight, act, id) {
   const klass = highlight ? "highlight" : selected ? "selected" : "";
   return `<div class="terserow ${klass}" data-act="${act}" data-id="${id}">${icon ? `<span class="icon">${svg(icon)}</span>` : ""}<span class="name">${esc(name)}</span></div>`;
 }
+// a menu's right edge lines up with its button's: the top menus with the
+// button that opened them, the Actions menu with the footer's Back, which
+// takes the place of Actions while the menu is open
 function placeMenus() {
-  const menu = document.getElementById("top-menu");
+  const menu = document.getElementById("top-menu") || shell.querySelector(".menu-bottom");
   if (!menu) return;
-  const anchor = document.getElementById(state.mode === "new" ? "trigger-new" : "filter-content-type");
+  const anchor = menu.id === "top-menu" ? document.getElementById(state.mode === "new" ? "trigger-new" : "filter-content-type") : shell.querySelector('.footer [data-act="back"]');
   const stage = shell.querySelector(".stage");
   if (!anchor || !stage) return;
   const gap = stage.getBoundingClientRect().right - anchor.getBoundingClientRect().right;
