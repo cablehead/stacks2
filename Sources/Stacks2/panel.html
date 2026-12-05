@@ -10,7 +10,11 @@
      raw tags carry most of the look; .row and .stack arrange things; each
      block of the panel has one class. Widths in ch are measures, so many
      characters across, not spacing. */
-  :root { --panel: color-mix(in oklch, var(--neutral-1) 94%, transparent); }
+  :root {
+    --panel: color-mix(in oklch, var(--neutral-1) 94%, transparent);
+    /* the system's mono font first, as the panel has always read */
+    --font-mono: ui-monospace, monospace;
+  }
 
   /* the raw tags */
   *, *::before, *::after { box-sizing: border-box; }
@@ -20,9 +24,9 @@
     overflow: hidden;
     background: transparent;
     font-family: var(--font-mono);
-    letter-spacing: var(--font-letter-spacing--1);
+    letter-spacing: var(--font-letter-spacing-0);
     line-height: var(--font-line-height-0);
-    padding: var(--size-0);
+    padding: var(--size--1);
   }
   ::-webkit-scrollbar { display: none; }
   button, input, textarea { font: inherit; color: inherit; }
@@ -31,11 +35,11 @@
   ::placeholder { color: var(--neutral-1-dim); }
   a { color: inherit; text-underline-offset: var(--size--2); }
   code { background: var(--neutral-3); border-radius: var(--border-radius-0); padding: 0 var(--size--2); }
-  pre { background: var(--neutral-3); border-radius: var(--border-radius-1); padding: var(--size--1) var(--size-0); white-space: pre-wrap; }
+  pre { background: var(--neutral-3); border-radius: var(--border-radius-1); padding: var(--size--2) var(--size--1); white-space: pre-wrap; }
   pre code { background: none; padding: 0; }
-  blockquote { margin: 0; padding-left: var(--size-2); border-left: var(--border-width-3) solid var(--neutral-4); }
+  blockquote { margin: 0; padding-left: var(--size-1); border-left: var(--border-width-3) solid var(--neutral-4); }
   table { border-collapse: collapse; }
-  th, td { text-align: left; vertical-align: top; padding: var(--size--2) var(--size-2) var(--size--2) 0; border-bottom: var(--border-width-1) solid var(--neutral-4); }
+  th, td { text-align: left; vertical-align: top; padding: var(--size--2) var(--size-1) var(--size--2) 0; border-bottom: var(--border-width-1) solid var(--neutral-4); }
   td code { overflow-wrap: anywhere; }
   li { margin: var(--size--2) 0; }
   img { display: block; max-width: 100%; height: auto; }
@@ -43,7 +47,7 @@
 
   /* arranging */
   .row { display: flex; align-items: center; gap: var(--size--2); min-width: 0; }
-  .stack { display: flex; flex-direction: column; gap: var(--size--1); }
+  .stack { display: flex; flex-direction: column; gap: var(--size--2); }
 
   /* the panel's blocks */
   #shell {
@@ -63,7 +67,7 @@
     display: flex;
     align-items: center;
     gap: var(--size--2);
-    padding: var(--size--1) var(--size--1) var(--size--2) var(--size-1);
+    padding: var(--size--2) var(--size--2) var(--size--2) var(--size-0);
     border-bottom: var(--border-width-1) solid var(--neutral-4);
     flex: none;
   }
@@ -73,13 +77,13 @@
   .vdiv { width: var(--border-width-1); height: var(--font-line-height-0); background: var(--neutral-4); flex: none; }
   .hoverable { border-radius: var(--border-radius-0); padding: var(--size--2); display: inline-flex; align-items: center; gap: var(--size--2); white-space: nowrap; }
   .hoverable:hover { background: var(--neutral-3); }
-  .stage { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; padding: var(--size--1); overflow: hidden; }
+  .stage { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; padding: var(--size--2); overflow: hidden; }
   .cols { flex: 1; display: flex; min-height: 0; gap: var(--size--2); overflow: hidden; }
-  .col { flex: 1; max-width: 14ch; overflow-y: auto; padding-right: var(--size--1); border-right: var(--border-width-1) solid var(--neutral-4); min-height: 0; }
+  .col { flex: 1; max-width: 14ch; overflow-y: auto; padding-right: var(--size--2); border-right: var(--border-width-1) solid var(--neutral-4); min-height: 0; }
   .col.wide { max-width: 20ch; }
   .previews { flex: 3; min-width: 0; overflow: auto; container-type: size; display: flex; flex-direction: column; }
   .previews.doc { --dim: 0.6; }
-  .terserow { display: flex; width: 100%; gap: var(--size--2); overflow: hidden; padding: var(--size--2) var(--size--1); border-radius: var(--border-radius-1); cursor: pointer; }
+  .terserow { display: flex; width: 100%; gap: var(--size--2); overflow: hidden; padding: var(--size--2) var(--size--2); border-radius: var(--border-radius-1); cursor: pointer; }
   .terserow:hover, .terserow.hover { background: var(--neutral-3); }
   .terserow.selected { background: var(--neutral-4); }
   .terserow.highlight { background: var(--primary-4); color: var(--primary-4-on); }
@@ -89,9 +93,9 @@
   .preview.not-active { opacity: var(--dim, 0.3); filter: grayscale(30%); }
   .preview.not-active:hover { opacity: 0.6; filter: grayscale(60%); background: var(--neutral-2); }
   .preview.active { box-shadow: var(--shadow-2); background: var(--neutral-2); }
-  .preview .body { padding: 0 var(--size--1); white-space: pre-wrap; }
+  .preview .body { padding: 0 var(--size--2); white-space: pre-wrap; }
   .preview img { width: auto; max-height: 90cqh; }
-  .markdown { padding: 0 var(--size-1); }
+  .markdown { padding: 0 var(--size-0); }
   .meta {
     position: absolute;
     width: 47ch;
@@ -99,7 +103,7 @@
     bottom: 0;
     z-index: var(--zindex-dropdown);
     font-size: var(--font-size--1);
-    padding: var(--size--2) 0 var(--size--2) var(--size--1);
+    padding: var(--size--2) 0 var(--size--2) var(--size--2);
     border-radius: var(--border-radius-2) 0 0 0;
     background: var(--panel);
     box-shadow: var(--shadow-2);
@@ -107,7 +111,7 @@
   .meta-row { display: flex; width: 100%; }
   .meta-row .k { width: 16ch; flex: none; }
   .meta-row .v { overflow-wrap: anywhere; min-width: 0; }
-  .meta-row .v.line { display: flex; gap: var(--size--1); align-items: baseline; padding-right: var(--size--1); }
+  .meta-row .v.line { display: flex; gap: var(--size--2); align-items: baseline; padding-right: var(--size--2); }
   .meta-row .v.line .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .meta-row .v.line .dim, .meta-row .v.line svg { flex: none; }
   .dim { color: var(--neutral-1-dim); }
@@ -118,23 +122,23 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: var(--size--1) var(--size--1) var(--size--1) var(--size-1);
+    padding: var(--size--2) var(--size--2) var(--size--2) var(--size-0);
     background: var(--neutral-2);
     box-shadow: var(--shadow-1);
     font-size: var(--font-size--1);
     gap: var(--size--2);
   }
-  .key { display: inline-block; text-align: center; background: var(--neutral-4); border-radius: var(--border-radius-1); padding: 0 var(--size--1); }
+  .key { display: inline-block; text-align: center; background: var(--neutral-4); border-radius: var(--border-radius-1); padding: 0 var(--size--2); }
   .key svg { position: relative; top: var(--border-width-1); }
   .overlay { position: absolute; z-index: var(--zindex-dialog); background: var(--panel); box-shadow: var(--shadow-2); font-size: var(--font-size--1); }
   .menu-bottom { width: 40ch; max-height: 10.5lh; bottom: 0; right: 4ch; border-radius: var(--border-radius-2) var(--border-radius-2) 0 0; display: flex; flex-direction: column; overflow: hidden; }
-  .menu-top { top: 0; border-radius: 0 0 var(--border-radius-2) var(--border-radius-2); padding: var(--size--1); }
-  .menu-search { padding: var(--size--1); border-bottom: var(--border-width-1) solid var(--neutral-4); flex: none; }
-  .menu-rows { overflow: auto; padding: var(--size--1); flex: 1; min-height: 0; }
-  .rename-back { position: absolute; inset: 0; z-index: var(--zindex-important); padding: var(--size--1); background: transparent; }
-  .rename-card { height: 100%; background: var(--panel); box-shadow: var(--shadow-2); border-radius: var(--border-radius-2); padding: var(--size-1); }
+  .menu-top { top: 0; border-radius: 0 0 var(--border-radius-2) var(--border-radius-2); padding: var(--size--2); }
+  .menu-search { padding: var(--size--2); border-bottom: var(--border-width-1) solid var(--neutral-4); flex: none; }
+  .menu-rows { overflow: auto; padding: var(--size--2); flex: 1; min-height: 0; }
+  .rename-back { position: absolute; inset: 0; z-index: var(--zindex-important); padding: var(--size--2); background: transparent; }
+  .rename-card { height: 100%; background: var(--panel); box-shadow: var(--shadow-2); border-radius: var(--border-radius-2); padding: var(--size-0); }
   .rename-card textarea { height: 100%; resize: none; }
-  .markup-card { display: flex; flex-direction: column; padding: var(--size-1); }
+  .markup-card { display: flex; flex-direction: column; padding: var(--size-0); }
   .markup-tools .on { background: var(--neutral-3); box-shadow: inset 0 0 0 var(--border-width-1) var(--neutral-4); }
   .markup-tools .swatch { display: block; width: 1.1em; height: 1.1em; border-radius: 50%; }
   .markup-tools .swatch.stroke { box-shadow: 0 0 0 var(--border-width-2) var(--panel), 0 0 0 var(--border-width-3) var(--neutral-1-on); }
@@ -146,8 +150,8 @@
   .icon-btn svg { width: 100%; height: 100%; vertical-align: middle; }
   .broadcast { border-radius: var(--border-radius-0); padding: var(--size--2); }
   .broadcast.on, .mod.on { background: var(--primary-4); color: var(--primary-4-on); }
-  .settings-pop { width: 40ch; right: 4ch; bottom: 0; border-radius: var(--border-radius-2) var(--border-radius-2) 0 0; padding: var(--size--1) var(--size-1); display: flex; flex-direction: column; gap: var(--size--1); }
-  .mod { border: var(--border-width-1) solid var(--neutral-4); border-radius: var(--border-radius-0); padding: var(--size--2) var(--size--1); }
+  .settings-pop { width: 40ch; right: 4ch; bottom: 0; border-radius: var(--border-radius-2) var(--border-radius-2) 0 0; padding: var(--size--2) var(--size-0); display: flex; flex-direction: column; gap: var(--size--2); }
+  .mod { border: var(--border-width-1) solid var(--neutral-4); border-radius: var(--border-radius-0); padding: var(--size--2) var(--size--2); }
   .settings-note { color: var(--neutral-1-dim); font-size: var(--font-size--1); }
   .settings-list .hoverable { justify-content: space-between; }
   .empty { color: var(--neutral-1-dim); padding: var(--size--2); }
