@@ -137,9 +137,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let config = WKWebViewConfiguration()
         config.setURLSchemeHandler(handler, forURLScheme: "stacks")
         config.userContentController.add(bridge, name: "stacks")
-        // The panel's settings start from the saved shortcut and password apps.
+        // The panel's settings start from the saved shortcut, password apps
+        // and opacity.
+        let opacity = UserDefaults.standard.object(forKey: "panelOpacity") as? Int ?? 98
         config.userContentController.addUserScript(WKUserScript(
-            source: "window.stacksShortcut = \(shortcut.json); window.stacksPasswordApps = \(PasswordApps.json); window.stacksPasswordAppsDefault = \(PasswordApps.defaultsJSON);",
+            source: "window.stacksShortcut = \(shortcut.json); window.stacksPasswordApps = \(PasswordApps.json); window.stacksPasswordAppsDefault = \(PasswordApps.defaultsJSON); window.stacksOpacity = \(opacity);",
             injectionTime: .atDocumentStart,
             forMainFrameOnly: true
         ))
@@ -232,6 +234,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let front = NSWorkspace.shared.frontmostApplication,
            front.processIdentifier != ProcessInfo.processInfo.processIdentifier {
             previousApp = front
+            // settings offers to add it as a password app
+            if let id = front.bundleIdentifier,
+               let data = try? JSONSerialization.data(withJSONObject: ["id": id, "name": front.localizedName ?? id]),
+               let json = String(data: data, encoding: .utf8) {
+                webView?.evaluateJavaScript("window.__previousApp && window.__previousApp(\(json))", completionHandler: nil)
+            }
         }
         // tauri-nspanel's show: order front regardless of which app is
         // active, then make the panel key. Stacks2 is never activated.
@@ -368,6 +376,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             shortcut.command = body["command"] as? Bool ?? false
             shortcut.save()
             hotkey.register(shortcut)
+        case "opacity":
+            if let value = body["value"] as? Int { UserDefaults.standard.set(min(100, max(50, value)), forKey: "panelOpacity") }
         case "passwordApps":
             let apps = (body["apps"] as? [[String: Any]] ?? []).compactMap { app -> PasswordApp? in
                 guard let id = app["id"] as? String, let name = app["name"] as? String else { return nil }

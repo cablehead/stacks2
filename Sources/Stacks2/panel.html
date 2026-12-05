@@ -13,7 +13,8 @@
      gaps) use n3's own values, as n3's board.css does, since Stellar's
      smallest spacing token is wider than they are. */
   :root {
-    --panel: color-mix(in oklch, var(--neutral-1) 98%, transparent);
+    --panel-opacity: 98%;
+    --panel: color-mix(in oklch, var(--neutral-1) var(--panel-opacity), transparent);
     /* the system's mono font first, as the panel has always read */
     --font-mono: ui-monospace, monospace;
   }
@@ -155,11 +156,27 @@
   .icon-btn { width: 1.5em; height: 1.5em; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--border-radius-1); flex: none; }
   .icon-btn svg { width: 100%; height: 100%; vertical-align: middle; }
   .broadcast { border-radius: var(--border-radius-0); padding: 4px; }
-  .broadcast.on, .mod.on { background: var(--primary-4); color: var(--primary-4-on); }
-  .settings-pop { width: 40ch; right: 4ch; bottom: 0; border-radius: var(--border-radius-2) var(--border-radius-2) 0 0; padding: var(--size--2) var(--size-0); display: flex; flex-direction: column; gap: var(--size--2); }
-  .mod { border: var(--border-width-1) solid var(--neutral-4); border-radius: var(--border-radius-0); padding: 2px 10px; }
-  .settings-note { color: var(--neutral-1-dim); font-size: var(--font-size--1); }
-  .settings-list .hoverable { justify-content: space-between; }
+  .broadcast.on { background: var(--primary-4); color: var(--primary-4-on); }
+
+  /* n3's vocabulary, copied from n3's www/board.css as it is there: its card
+     and card head, its stack tab as a button, and its settings component
+     (n3's /design/settings). A change there is copied here. */
+  .card { padding: var(--size--1) var(--size-1); background: var(--neutral-2); }
+  .card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: var(--font-size--1); color: var(--neutral-1-dim);
+    margin: calc(-1 * var(--size--1)) calc(-1 * var(--size-1)) var(--size--1); padding: 4px var(--size-1); background: var(--neutral-3); }
+  .stack-tab { flex: none; max-width: 14em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: inherit; font-size: var(--font-size--1); padding: 2px 10px; border: var(--border-width-1) solid var(--neutral-4); border-radius: 6px; background: var(--neutral-2); color: var(--neutral-1-dim); cursor: pointer; }
+  .stack-tab:hover { color: var(--neutral-1-on); }
+  .stack-tab[aria-current] { background: var(--neutral-3); color: var(--neutral-1-on); font-weight: 600; }
+  .settings { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--size-0); }
+  .settings > .card { flex: 1 1 26rem; min-width: 0; border-radius: 8px; }
+  .settings dl { display: grid; grid-template-columns: 8rem minmax(0, 1fr); gap: var(--size--1) var(--size-0); margin: var(--size--1) 0 0; }
+  .settings dt { color: var(--neutral-1-dim); }
+  .settings dd { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+  .settings dd > input[type=range] { flex: 1; }
+  .settings dd > ul { flex: 1; display: flex; flex-wrap: wrap; column-gap: var(--size-1); margin: 0; padding: 0; list-style: none; }
+  .settings dd > ul > li { flex: 1 1 12rem; display: flex; justify-content: space-between; align-items: center; padding: 2px 0; }
+  /* settings opens over the stage, with room to read */
+  .settings-pane { inset: var(--size--1); overflow: auto; padding: var(--size-0); border-radius: var(--border-radius-2); }
   .empty { color: var(--neutral-1-dim); padding: 4px; }
 </style>
 </head>
@@ -193,6 +210,8 @@ const state = {
   undo: false,
   error: "",
   shortcut: window.stacksShortcut || { shift: true, ctrl: true, alt: false, command: false },
+  opacity: window.stacksOpacity || 98,
+  previousApp: window.stacksPreviousApp || null,
   // Copies made while one of these apps is in front are concealed (App.swift).
   passwordApps: window.stacksPasswordApps || [],
   passwordAppsDefault: window.stacksPasswordAppsDefault || [],
@@ -1083,16 +1102,20 @@ function overlay() {
   }
   if (state.mode === "markup") return markupOverlay();
   if (state.mode === "settings") {
-    const mod = (name, on) => `<button class="mod ${on ? "on" : ""}" data-act="shortcut" data-id="${name}">${esc(name)}</button>`;
-    return `<div class="overlay settings-pop">
-      <div>Activation Shortcut</div>
-      <div class="row">${mod("shift", state.shortcut.shift)} ${mod("ctrl", state.shortcut.ctrl)} ${mod("alt", state.shortcut.alt)} ${mod("command", state.shortcut.command)} <span>Space</span></div>
-      <div>Password Apps</div>
-      <div class="settings-note">What you copy in these apps isn't saved. It stays in the panel for a minute.</div>
-      <div class="stack settings-list">${state.passwordApps.map((app) => `<span class="hoverable" data-act="password-app-remove" data-id="${esc(app.id)}" title="Remove ${esc(app.name)}"><span>${esc(app.name)}</span><span>✕</span></span>`).join("") || `<div class="empty">none</div>`}</div>
-      ${JSON.stringify(state.passwordApps) === JSON.stringify(state.passwordAppsDefault) ? "" : `<span class="hoverable" data-act="password-apps-reset">Put back the default apps</span>`}
-      <div class="settings-note">Private keys, login tokens, card numbers and 6- or 8-digit sign-in codes aren't saved either, whatever app they're copied from.</div>
-    </div>`;
+    const tab = (label, attrs) => `<button class="stack-tab" ${attrs}>${label}</button>`;
+    const mod = (name) => tab(esc(name), `data-act="shortcut" data-id="${name}"${state.shortcut[name] ? ' aria-current="true"' : ""}`);
+    const prev = state.previousApp && !state.passwordApps.some((a) => a.id === state.previousApp.id) ? state.previousApp : null;
+    const card = (name, rows) => `<section class="card"><div class="card-head"><span>${name}</span></div><dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl></section>`;
+    return `<div class="overlay settings-pane"><div class="settings">
+      ${card("Panel", [["opacity", `<input type="range" id="opacity-input" min="50" max="100" value="${state.opacity}"> <span id="opacity-value">${state.opacity}%</span>`]])}
+      ${card("Shortcut", [["open the panel", `${mod("shift")}${mod("ctrl")}${mod("alt")}${mod("command")} + Space`]])}
+      ${card("Password apps", [
+        ["not saved from", state.passwordApps.length ? `<ul>${state.passwordApps.map((app) => `<li>${esc(app.name)} ${tab("✕", `data-act="password-app-remove" data-id="${esc(app.id)}" aria-label="remove ${esc(app.name)}"`)}</li>`).join("")}</ul>` : `<small>none</small>`],
+        ["add", prev ? `${tab(`add ${esc(prev.name)}`, `data-act="password-app-add"`)} <small>the app you were in</small>` : `<small>open the panel from a password app to add it</small>`],
+        ...(JSON.stringify(state.passwordApps) === JSON.stringify(state.passwordAppsDefault) ? [] : [["reset", tab("put back the defaults", `data-act="password-apps-reset"`)]]),
+        ["note", `<small>Copies in these apps stay in the panel for a minute. Private keys, login tokens, card numbers and 6- or 8-digit sign-in codes aren't saved from any app.</small>`],
+      ])}
+    </div></div>`;
   }
   if (state.mode === "new" || state.mode === "filterType") {
     return `<div class="overlay menu-top" id="top-menu">${rows(pickerItems())}</div>`;
@@ -2438,6 +2461,12 @@ shell.addEventListener("mousedown", (event) => {
         state.passwordApps = state.passwordApps.filter((app) => app.id !== id);
         native({ cmd: "passwordApps", apps: state.passwordApps });
       }
+      else if (act === "password-app-add") {
+        if (state.previousApp && !state.passwordApps.some((a) => a.id === state.previousApp.id)) {
+          state.passwordApps = state.passwordApps.concat([state.previousApp]);
+          native({ cmd: "passwordApps", apps: state.passwordApps });
+        }
+      }
       else if (act === "password-apps-reset") {
         state.passwordApps = state.passwordAppsDefault.slice();
         native({ cmd: "passwordApps", apps: state.passwordApps });
@@ -2450,8 +2479,18 @@ shell.addEventListener("mousedown", (event) => {
     }
   })();
 });
+// the panel's opacity, from settings: its background's alpha
+function applyOpacity() { document.documentElement.style.setProperty("--panel-opacity", `${state.opacity}%`); }
+applyOpacity();
 shell.addEventListener("input", (event) => {
   const id = event.target.id;
+  if (id === "opacity-input") {
+    state.opacity = Number(event.target.value);
+    applyOpacity();
+    document.getElementById("opacity-value").textContent = `${state.opacity}%`;
+    native({ cmd: "opacity", value: state.opacity });
+    return;
+  }
   if (id === "filter-input") state.filter = event.target.value;
   else if (id === "action-search" || id === "stash-search" || id === "type-search") {
     state.pickerFilter = event.target.value;
@@ -2489,6 +2528,7 @@ let liveChain = Promise.resolve();
 const RESET_AFTER = 30 * 1000;
 let hiddenAt = 0;
 window.__panelHidden = () => { hiddenAt = Date.now(); };
+window.__previousApp = (app) => { state.previousApp = app; };
 window.__panelShown = () => {
   if (ready && hiddenAt && Date.now() - hiddenAt > RESET_AFTER) { resetNav(); render(); }
   hiddenAt = 0;

@@ -88,6 +88,22 @@ def picked_clip(pg):
     assert a >= 0.98, f"the panel is too see-through: {alpha}"
 
 
+def settings_n3(pg):
+    pg.evaluate("openMode('settings'); render()")
+    pg.wait_for_selector(".settings > .card")
+    names = pg.evaluate("[...document.querySelectorAll('.settings .card-head')].map(h => h.textContent.trim())")
+    assert names == ["Panel", "Shortcut", "Password apps"], f"the settings cards are {names}"
+    beside = pg.evaluate("(() => { const t = document.querySelector('.settings dt').getBoundingClientRect(), d = document.querySelector('.settings dd').getBoundingClientRect(); return d.left > t.right && Math.abs(d.top - t.top) < 12; })()")
+    assert beside, "a setting's control isn't beside its name"
+    pg.fill("#opacity-input", "60")
+    pg.dispatch_event("#opacity-input", "input")
+    alpha = pg.evaluate("(() => { const d = document.createElement('div'); d.style.background = 'var(--panel)'; document.body.append(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; })()")
+    assert "/ 0.6" in alpha, f"the panel didn't follow the slider: {alpha}"
+    pg.evaluate("window.__previousApp({id: 'com.example.vault', name: 'Vault'}); render()")
+    pg.click("text=add Vault")
+    assert pg.evaluate("state.passwordApps.some(a => a.id === 'com.example.vault')"), "the app you were in wasn't added"
+
+
 def seed(pg):
     names = pg.evaluate("state.stacks.map(s => s.name)")
     for n in ["Yak", "Research", "Notes"]:
@@ -96,7 +112,7 @@ def seed(pg):
     assert "Ship the panel" in picked or pg.locator("text=Ship the panel").count() > 0, "the newest clip isn't shown"
 
 
-CHECKS = {"menu.over": menu_over, "type.mono": type_mono, "rows.tight": rows_tight, "picked.clip": picked_clip, "seed": seed}
+CHECKS = {"menu.over": menu_over, "type.mono": type_mono, "rows.tight": rows_tight, "picked.clip": picked_clip, "settings.n3": settings_n3, "seed": seed}
 
 
 def main():
