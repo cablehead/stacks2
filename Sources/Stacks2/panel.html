@@ -13,7 +13,7 @@
      gaps) use n3's own values, as n3's board.css does, since Stellar's
      smallest spacing token is wider than they are. */
   :root {
-    --panel: color-mix(in oklch, var(--neutral-1) 94%, transparent);
+    --panel: color-mix(in oklch, var(--neutral-1) 98%, transparent);
     /* the system's mono font first, as the panel has always read */
     --font-mono: ui-monospace, monospace;
   }
@@ -84,7 +84,7 @@
   .col { flex: 1; max-width: 14ch; overflow-y: auto; padding-right: 4px; border-right: var(--border-width-1) solid var(--neutral-4); min-height: 0; }
   .col.wide { max-width: 20ch; }
   .previews { flex: 3; min-width: 0; overflow: auto; container-type: size; display: flex; flex-direction: column; }
-  .previews.doc { --dim: 0.6; }
+  .previews.doc { --dim: 0.8; }
   .terserow { display: flex; width: 100%; gap: 6px; overflow: hidden; padding: 4px 8px; border-radius: var(--border-radius-1); cursor: pointer; }
   .terserow:hover, .terserow.hover { background: var(--neutral-3); }
   .terserow.selected { background: var(--neutral-4); }
@@ -92,9 +92,12 @@
   .terserow .name { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .terserow .icon { width: 2ch; flex: none; }
   .preview { padding: 4px 0; }
-  .preview.not-active { opacity: var(--dim, 0.3); filter: grayscale(30%); }
-  .preview.not-active:hover { opacity: 0.6; filter: grayscale(60%); background: var(--neutral-2); }
-  .preview.active { box-shadow: var(--shadow-2); background: var(--neutral-2); }
+  /* as n3 picks a clip: the others at 0.6, the picked one lit and lifted */
+  .preview.not-active { opacity: var(--dim, 0.6); }
+  .preview.not-active:hover { opacity: 0.8; background: var(--neutral-2); }
+  .preview.active { box-shadow: var(--shadow-2); background: var(--neutral-3); }
+  .preview.active :is(code, pre) { background: var(--neutral-4); }
+  .preview.active pre code { background: none; }
   .preview .body { padding: 0 var(--size--2); white-space: pre-wrap; }
   .preview img { width: auto; max-height: 90cqh; }
   .markdown { padding: 0 var(--size-0); }

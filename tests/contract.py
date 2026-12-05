@@ -75,6 +75,19 @@ def rows_tight(pg):
     assert s["columnGap"] == "6px", f"a row's gap is {s['columnGap']}"
 
 
+def picked_clip(pg):
+    a = style(pg, ".preview.active", ["opacity", "backgroundColor", "boxShadow"])
+    n = style(pg, ".preview.not-active", ["opacity", "filter"])
+    assert n["opacity"] == "0.6", f"a clip not picked is at {n['opacity']}"
+    assert n["filter"] == "none", f"a clip not picked is filtered: {n['filter']}"
+    assert a["opacity"] == "1" and a["boxShadow"] != "none", f"the picked clip isn't lifted: {a}"
+    bg = pg.evaluate("getComputedStyle(document.querySelector('.preview.active')).backgroundColor")
+    assert bg not in ("rgba(0, 0, 0, 0)", "transparent"), "the picked clip has no background"
+    alpha = pg.evaluate("(() => { const d = document.createElement('div'); d.style.background = 'var(--panel)'; document.body.append(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; })()")
+    a = float(alpha.rsplit("/", 1)[1].strip(" )")) if "/" in alpha else 1.0
+    assert a >= 0.98, f"the panel is too see-through: {alpha}"
+
+
 def seed(pg):
     names = pg.evaluate("state.stacks.map(s => s.name)")
     for n in ["Yak", "Research", "Notes"]:
@@ -83,7 +96,7 @@ def seed(pg):
     assert "Ship the panel" in picked or pg.locator("text=Ship the panel").count() > 0, "the newest clip isn't shown"
 
 
-CHECKS = {"menu.over": menu_over, "type.mono": type_mono, "rows.tight": rows_tight, "seed": seed}
+CHECKS = {"menu.over": menu_over, "type.mono": type_mono, "rows.tight": rows_tight, "picked.clip": picked_clip, "seed": seed}
 
 
 def main():

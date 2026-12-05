@@ -4,6 +4,7 @@
     {"id": "menu.over", "says": "the Actions menu (Cmd+K) draws over the clip's details, so every row in view can be read and clicked"},
     {"id": "type.mono", "says": "the panel's text is the system's mono font at 16 px, with its normal letter spacing"},
     {"id": "rows.tight", "says": "a clip row is padded 4 px by 8 px and a row's gaps are tight, as n3's menu rows are"},
+    {"id": "picked.clip", "says": "in the main pane, the clips not picked show at 0.6, as n3's do, and the picked clip is lit and lifted with a shadow; the panel is nearly opaque"},
     {"id": "seed", "says": "an empty store opens on the sample stacks, with the newest clip picked"}
   ]
 }
